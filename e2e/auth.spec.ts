@@ -1,0 +1,236 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { approved, createAccount, db, inDays, newEmail, password, signedIn } from "./accounts";
+import { watchErrors } from "./helpers";
+import { mailTo } from "./mail";
+
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+const receipt = { name: "receipt.png", mimeType: "image/png", buffer: png };
+const txn = () => `E2E${Date.now()}${Math.floor(Math.random() * 1000)}`;
+
+async function fillRegistration(page: Page, email: string, transactionId: string) {
+  await page.goto("/register");
+  await page.getByLabel("Full name").fill("Test Student");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Phone (WhatsApp)").fill("0300 1234567");
+  await page.locator("#password").fill(password);
+  await page.getByLabel("City").fill("Karachi");
+  await page.getByLabel("School or college").fill("Test College");
+  for (const [box, option] of [["Program", "BBA"], ["Test round", "Round 2"], ["Payment method", "JazzCash"]]) {
+    await page.getByRole("combobox", { name: box }).click();
+    await page.getByRole("option", { name: option }).click();
+  }
+  await page.getByLabel("Transaction ID / reference number").fill(transactionId);
+  await page.locator("#screenshot").setInputFiles(receipt);
+  for (const id of ["terms", "refunds", "affiliation"]) await page.locator(`#${id}`).click();
+}
+async function logIn(page: Page, a: { email: string; password: string }) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(a.email);
+  await page.getByLabel("Password", { exact: true }).fill(a.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+}
+
+test("empty registration lists every problem and focuses the first", async ({ page }) => {
+  await page.goto("/register");
+  await expect(page.getByRole("list", { name: "Our payment accounts" }).getByText("JazzCash")).toBeVisible();
+  await page.getByRole("button", { name: "Submit registration" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: /Please fix \d+ fields below/ })).toBeVisible();
+  for (const text of ["Enter your full name.", "Upload a screenshot of your payment.", "Choose your test round.", "Please confirm you understand the refund policy."]) await expect(page.getByText(text)).toBeVisible();
+  await expect(page.getByLabel("Full name")).toBeFocused();
+});
+
+test("register, get rejected, resubmit, get approved, log in", async ({ page }) => {
+  test.setTimeout(90_000);
+  const watch = watchErrors(page);
+  const email = newEmail("cycle");
+  const id = txn();
+  await fillRegistration(page, email, id.toLowerCase());
+  await page.getByLabel(/Referral code/).fill("NOTREAL");
+  await page.getByRole("button", { name: "Submit registration" }).click();
+  await expect(page.getByText("We don't recognise that code.", { exact: false })).toBeVisible();
+  await page.getByLabel(/Referral code/).fill("seeded");
+  await page.getByRole("button", { name: "Submit registration" }).click();
+  await expect(page).toHaveURL(/\/pending$/, { timeout: 25_000 });
+
+  const { data: p } = await db.from("profiles").select("*").eq("email", email).single();
+  expect(p).toMatchObject({ full_name: "Test Student", status: "pending", role: "student", target_program: "BBA", target_round: 2 });
+  expect(p.referral_code_id).toBeTruthy();
+  expect(mailTo(email).map((m) => m.subject)).toEqual(["We've got your registration"]);
+  const { data: pay } = await db.from("payments").select("*").eq("user_id", p.id).single();
+  expect(pay).toMatchObject({ transaction_id: id, amount: 1000, status: "pending" });
+  expect((await db.storage.from("payment-proofs").download(pay.screenshot_path)).data?.type).toContain("webp");
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/pending$/);
+
+  const admin = await signedIn(await createAccount("reviewer", { role: "admin", status: "approved" }));
+  expect((await admin.rpc("review_payment", { p_payment_id: pay.id, p_approve: false, p_reason: "The screenshot is blurry." })).error).toBeNull();
+  await page.getByRole("link", { name: "Check again" }).click();
+  await expect(page).toHaveURL(/\/resubmit$/);
+  await expect(page.getByText("The screenshot is blurry.")).toBeVisible();
+  await page.getByLabel("Transaction ID").fill(id);
+  await page.locator("#screenshot").setInputFiles(receipt);
+  await page.getByRole("button", { name: "Send payment" }).click();
+  await expect(page).toHaveURL(/\/pending$/, { timeout: 20_000 });
+
+  const { data: second } = await db.from("payments").select("id").eq("user_id", p.id).eq("status", "pending").single();
+  expect((await admin.rpc("review_payment", { p_payment_id: second!.id, p_approve: true })).error).toBeNull();
+  await page.getByRole("link", { name: "Check again" }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByRole("heading", { name: /Test/ }).first()).toBeVisible();
+  watch.expectNone();
+});
+
+test("a used email or transaction ID is refused and leaves nothing behind", async ({ page }) => {
+  const existing = await createAccount("taken");
+  const used = txn();
+  await db.from("payments").insert({ user_id: existing.id, method: "JazzCash", transaction_id: used, amount: 1000, screenshot_path: "x", screenshot_hash: "x" }).throwOnError();
+  const email = newEmail("dup");
+  await fillRegistration(page, email, used);
+  await page.getByRole("button", { name: "Submit registration" }).click();
+  await expect(page.getByText("This transaction ID has already been used.", { exact: false })).toBeVisible();
+  expect((await db.from("profiles").select("id").eq("email", email)).data).toHaveLength(0);
+  await page.getByLabel("Transaction ID / reference number").fill(txn());
+  await page.getByLabel("Email").fill(existing.email);
+  await page.getByRole("button", { name: "Submit registration" }).click();
+  await expect(page.getByText("This email is already registered. Log in instead.")).toBeVisible();
+});
+
+test("forms can't leak a password into the URL before the page is ready", async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, baseURL: test.info().project.use.baseURL });
+  for (const [path, name] of [["/login", "Log in"], ["/register", "Submit registration"], ["/reset-password", "Save new password"]]) {
+    await page.goto(path);
+    await expect(page.locator("form").getByRole("button", { name })).toBeDisabled();
+  }
+  await page.close();
+});
+
+test("a fake image is refused", async ({ page }) => {
+  await fillRegistration(page, newEmail("fake"), txn());
+  await page.locator("#screenshot").setInputFiles({ ...receipt, buffer: Buffer.from("not an image") });
+  await page.getByRole("button", { name: "Submit registration" }).click();
+  await expect(page.getByText("We couldn't read that image.", { exact: false })).toBeVisible();
+});
+
+for (const [name, profile, url] of [
+  ["expired", { status: "approved", access_expires_at: inDays(-1) }, /\/expired$/],
+  ["suspended", { status: "suspended", access_expires_at: inDays(30) }, /\/suspended$/],
+] as const) {
+  test(`${name} accounts are kept out of the app`, async ({ page }) => {
+    await logIn(page, await createAccount(name, profile));
+    await expect(page).toHaveURL(url);
+    for (const path of ["/app", "/app/attempt/x", "/admin"]) {
+      await page.goto(path);
+      await expect(page).toHaveURL(url);
+    }
+    if (name === "expired") {
+      await page.getByRole("link", { name: "Renew access" }).click();
+      await expect(page.getByRole("heading", { name: "Renew your access" })).toBeVisible();
+    }
+  });
+}
+
+test("visitors must log in, students can't open admin, next is honoured", async ({ page }) => {
+  await page.goto("/admin/payments");
+  await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fpayments$/);
+  await page.goto("/login?next=/app/mocks");
+  const a = await createAccount("gate", approved());
+  await page.getByLabel("Email").fill(a.email);
+  await page.getByLabel("Password", { exact: true }).fill("wrong-password");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByText("That email and password don't match.", { exact: false })).toBeVisible();
+  await page.getByLabel("Password", { exact: true }).fill(a.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/3100\/app\/mocks$/);
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/app$/);
+  await page.getByRole("button", { name: /account menu/ }).click();
+  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test("a third device signs out the oldest one", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const a = await createAccount("devices", approved());
+  const pages: Page[] = [];
+  for (let i = 0; i < 3; i++) {
+    const page = await browser.newPage({ baseURL: test.info().project.use.baseURL });
+    await logIn(page, a);
+    await expect(page).toHaveURL(/\/app$/);
+    pages.push(page);
+  }
+  await pages[0].goto("/app/mocks");
+  await expect(pages[0].getByText("Your account was used on another device.", { exact: false })).toBeVisible();
+  await pages[2].goto("/app/profile");
+  await expect(pages[2].getByText("2 of 2")).toBeVisible();
+  await pages[2].getByRole("button", { name: "Sign out this device" }).click();
+  await pages[2].getByRole("button", { name: "Sign out device" }).click();
+  await expect(pages[2].getByText("1 of 2")).toBeVisible();
+  await pages[1].goto("/app");
+  await expect(pages[1]).toHaveURL(/\/login\?reason=device$/);
+  for (const p of pages) await p.close();
+});
+
+test("profile details and password really change", async ({ page }) => {
+  const a = await createAccount("profile", approved());
+  await logIn(page, a);
+  await expect(page).toHaveURL(/\/app$/);
+  await page.goto("/app/profile");
+  await page.getByLabel("City").fill("Lahore");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Profile saved")).toBeVisible();
+  expect((await db.from("profiles").select("city").eq("id", a.id).single()).data?.city).toBe("Lahore");
+  await page.getByLabel("Current password").fill("nope");
+  await page.getByLabel("New password", { exact: true }).fill(`${a.password}-new`);
+  await page.getByLabel("Confirm new password").fill(`${a.password}-new`);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("That isn't your current password.")).toBeVisible();
+  await page.getByLabel("Current password").fill(a.password);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("Password changed")).toBeVisible();
+  await signedIn({ email: a.email, password: `${a.password}-new` });
+});
+
+test("the live database refuses students directly", async () => {
+  const a = await createAccount("rls", approved());
+  const me = await signedIn(a);
+  expect((await me.from("profiles").select("id")).data).toEqual([{ id: a.id }]);
+  expect((await me.from("questions").select("id")).data).toEqual([]);
+  expect((await me.from("topics").select("id")).data).toHaveLength(25);
+  expect((await me.from("profiles").update({ role: "admin" }).eq("id", a.id)).error?.code).toBe("42501");
+  expect((await me.rpc("review_payment", { p_payment_id: a.id, p_approve: true })).error?.message).toBe("NOT_ADMIN");
+  expect((await me.storage.from("payment-proofs").list()).data).toEqual([]);
+});
+
+test("login form checks its fields; dead reset links explain themselves", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("not-an-email");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByText("Enter a valid email address.")).toBeVisible();
+  await expect(page.getByText("Enter your password.")).toBeVisible();
+  await page.goto("/auth/callback?code=bad");
+  await expect(page.getByText("That reset link has expired", { exact: false })).toBeVisible();
+});
+
+test("reset a forgotten password from the email", async ({ page }) => {
+  const a = await createAccount("forgot", approved());
+  await page.goto("/forgot-password");
+  await page.getByLabel("Email").fill(a.email);
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByText("Check your email")).toBeVisible();
+  const link = mailTo(a.email)[0].text.match(/http\S+/)![0];
+  await page.goto(link);
+  const next = `${a.password}-reset`;
+  for (const box of await page.locator("input[type=password]").all()) await box.fill(next);
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(page).not.toHaveURL(/reset-password/);
+  await signedIn({ email: a.email, password: next });
+  // Asking about an unknown address looks the same, so nobody can check who has an account.
+  await page.context().clearCookies();
+  await page.goto("/forgot-password");
+  await page.getByLabel("Email").fill("nobody-here@example.com");
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByText("Check your email")).toBeVisible();
+});

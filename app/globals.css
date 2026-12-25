@@ -1,26 +1,385 @@
+/* Shahkar Prep design tokens. Source of truth: docs/styling.md (§3–§7, §15).
+   Change the doc first, then this file, then lib/design-tokens.ts. */
 @import "tailwindcss";
+@import "tw-animate-css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.light, .light *)));
+
+/* ---------- Primitives (charts & illustrations only, R2) ---------- */
+@theme {
+  /* Remove Tailwind's default palette so only brand colours exist (R1) */
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  --color-navy-50: #eef2f8;
+  --color-navy-100: #d6e0ee;
+  --color-navy-200: #afc2dd;
+  --color-navy-300: #7f9cc6;
+  --color-navy-400: #4f74a8;
+  --color-navy-500: #2c5288;
+  --color-navy-600: #1e4273;
+  --color-navy-700: #13315c;
+  --color-navy-800: #0f2749;
+  --color-navy-900: #0a1b33;
+  --color-navy-950: #06101f;
+
+  --color-amber-50: #fef6e9;
+  --color-amber-100: #fdebcb;
+  --color-amber-200: #fad79a;
+  --color-amber-300: #f7c46a;
+  --color-amber-400: #f2a93b;
+  --color-amber-500: #e08f1a;
+  --color-amber-600: #b87212;
+  --color-amber-700: #8a5300;
+  --color-amber-800: #6b4100;
+  --color-amber-900: #4a2d00;
+
+  --color-neutral-0: #ffffff;
+  --color-neutral-25: #f7f8fa;
+  --color-neutral-50: #f1f3f6;
+  --color-neutral-100: #e4e8ee;
+  --color-neutral-200: #cdd4de;
+  --color-neutral-300: #aab4c3;
+  --color-neutral-400: #8290a4;
+  --color-neutral-500: #627085;
+  --color-neutral-600: #4a5668;
+  --color-neutral-700: #364152;
+  --color-neutral-800: #222c3b;
+  --color-neutral-900: #0e1a2b;
+
+  /* Type scale (desktop) */
+  --text-display: 3rem;
+  --text-display--line-height: 3.5rem;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 800;
+  --text-h1: 2.25rem;
+  --text-h1--line-height: 2.75rem;
+  --text-h1--letter-spacing: -0.02em;
+  --text-h1--font-weight: 700;
+  --text-h2: 1.75rem;
+  --text-h2--line-height: 2.25rem;
+  --text-h2--letter-spacing: -0.01em;
+  --text-h2--font-weight: 700;
+  --text-h3: 1.375rem;
+  --text-h3--line-height: 1.875rem;
+  --text-h3--letter-spacing: -0.01em;
+  --text-h3--font-weight: 600;
+  --text-h4: 1.125rem;
+  --text-h4--line-height: 1.625rem;
+  --text-h4--font-weight: 600;
+  --text-question: 1.125rem;
+  --text-question--line-height: 1.875rem;
+  --text-question--font-weight: 500;
+  --text-passage: 1.0625rem;
+  --text-passage--line-height: 1.75rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-body-sm: 0.875rem;
+  --text-body-sm--line-height: 1.25rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-caption--letter-spacing: 0.01em;
+  --text-caption--font-weight: 500;
+  --text-overline: 0.75rem;
+  --text-overline--line-height: 1rem;
+  --text-overline--letter-spacing: 0.08em;
+  --text-overline--font-weight: 700;
+  --text-button: 0.9375rem;
+  --text-button--line-height: 1.25rem;
+  --text-button--font-weight: 600;
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 0.875rem;
+  --text-micro--font-weight: 600;
+  /* Mobile sizes (< 768px), used as `text-h1-m md:text-h1` */
+  --text-display-m: 2.25rem;
+  --text-display-m--line-height: 2.75rem;
+  --text-display-m--letter-spacing: -0.02em;
+  --text-display-m--font-weight: 800;
+  --text-h1-m: 1.875rem;
+  --text-h1-m--line-height: 2.375rem;
+  --text-h1-m--letter-spacing: -0.02em;
+  --text-h1-m--font-weight: 700;
+  --text-h2-m: 1.5rem;
+  --text-h2-m--line-height: 2rem;
+  --text-h2-m--letter-spacing: -0.01em;
+  --text-h2-m--font-weight: 700;
+  --text-h3-m: 1.25rem;
+  --text-h3-m--line-height: 1.75rem;
+  --text-h3-m--letter-spacing: -0.01em;
+  --text-h3-m--font-weight: 600;
+  --text-question-m: 1.0625rem;
+  --text-question-m--line-height: 1.75rem;
+  --text-question-m--font-weight: 500;
+  --text-passage-m: 1rem;
+  --text-passage-m--line-height: 1.6875rem;
+
+  /* Landing hero headline (styling.md §4) */
+  --text-hero: 4rem;
+  --text-hero--line-height: 4.25rem;
+  --text-hero--letter-spacing: -0.03em;
+  --text-hero--font-weight: 800;
+  --text-hero-m: 2.5rem;
+  --text-hero-m--line-height: 2.875rem;
+  --text-hero-m--letter-spacing: -0.025em;
+  --text-hero-m--font-weight: 800;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.75rem;
+
+  /* Layout */
+  --container-page: 75rem;
+
+  /* Marketing motion (disabled under prefers-reduced-motion via motion-safe:) */
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-enter: enter-up 640ms var(--ease-out) both;
+  --animate-draw: draw 900ms var(--ease-out) 450ms both;
+  @keyframes enter-up {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+  --animate-float-slow: float 7s ease-in-out 1.2s infinite;
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  /* Radius */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  /* Elevation (navy-tinted, never pure black) */
+  --shadow-xs: 0 1px 2px rgb(14 26 43 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(14 26 43 / 0.06), 0 1px 3px rgb(14 26 43 / 0.06);
+  --shadow-md: 0 4px 12px -2px rgb(14 26 43 / 0.1), 0 2px 4px -2px rgb(14 26 43 / 0.06);
+  --shadow-lg: 0 16px 40px -12px rgb(19 49 92 / 0.28);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+
+  --breakpoint-2xl: 90rem;
 }
 
+/* ---------- Semantic tokens: light (.light forces light inside a dark page, e.g. /admin/design) ---------- */
+:root,
+.light {
+  --radius: 10px;
+  --background: #f7f8fa;
+  --foreground: #0e1a2b;
+  --card: #ffffff;
+  --card-foreground: #0e1a2b;
+  --popover: #ffffff;
+  --popover-foreground: #0e1a2b;
+  --primary: #13315c;
+  --primary-foreground: #ffffff;
+  --primary-hover: #0f2749;
+  --secondary: #eef2f8;
+  --secondary-foreground: #13315c;
+  --muted: #f1f3f6;
+  --muted-foreground: #5b677c; /* 4.5:1+ on muted surfaces too */
+  --accent: #eef2f8;
+  --accent-foreground: #13315c;
+  --border: #e4e8ee;
+  --input: #cdd4de;
+  --ring: #2c5288;
+  --brand: #f2a93b;
+  --brand-foreground: #0e1a2b;
+  --success: #17784f;
+  --success-soft: #e8f5ee;
+  --danger: #c2362b;
+  --danger-soft: #fcecea;
+  --destructive: #c2362b;
+  --destructive-foreground: #ffffff;
+  --warning: #8a5300;
+  --warning-soft: #fef6e9;
+  --info: #2c5288;
+  --info-soft: #eef2f8;
+  --q-answered: #13315c;
+  --q-marked: #f2a93b;
+  --timer-warn-bg: #fdebcb;
+  --timer-warn-fg: #6b4100;
+  --chart-1: #2c5288;
+  --chart-2: #f2a93b;
+  --chart-3: #7f9cc6;
+  --chart-4: #8a5300;
+  --chart-5: #aab4c3;
+  --admin-sidebar: #0a1b33;
+  --admin-sidebar-foreground: #e8edf4;
+  --admin-sidebar-muted: #9aa8bc;
+  --admin-sidebar-active: #13315c;
+}
+
+/* ---------- Semantic tokens: dark ---------- */
+.dark {
+  --background: #0a1322;
+  --foreground: #e8edf4;
+  --card: #101c2e;
+  --card-foreground: #e8edf4;
+  --popover: #16253b;
+  --popover-foreground: #e8edf4;
+  --primary: #4f74a8;
+  --primary-foreground: #ffffff;
+  --primary-hover: #2c5288;
+  --secondary: #16253b;
+  --secondary-foreground: #d6e0ee;
+  --muted: #16253b;
+  --muted-foreground: #9aa8bc;
+  --accent: #1b2f4c;
+  --accent-foreground: #e8edf4;
+  --border: #24344c;
+  --input: #33465f;
+  --ring: #f2a93b;
+  --brand: #f2a93b;
+  --brand-foreground: #0e1a2b;
+  --success: #3fbf85;
+  --success-soft: #12301f;
+  --danger: #f0776b;
+  --danger-soft: #3a1714;
+  --destructive: #c2362b;
+  --destructive-foreground: #ffffff;
+  --warning: #f2a93b;
+  --warning-soft: #3a2a0e;
+  --info: #7f9cc6;
+  --info-soft: #16253b;
+  --q-answered: #4f74a8;
+  --q-marked: #f2a93b;
+  --timer-warn-bg: #3a2a0e;
+  --timer-warn-fg: #f2a93b;
+  --chart-1: #7f9cc6;
+  --chart-2: #f2a93b;
+  --chart-3: #4f74a8;
+  --chart-4: #f7c46a;
+  --chart-5: #4a5668;
+  --admin-sidebar: #06101f;
+  --admin-sidebar-foreground: #e8edf4;
+  --admin-sidebar-muted: #9aa8bc;
+  --admin-sidebar-active: #16253b;
+}
+
+/* ---------- Expose semantic tokens as Tailwind utilities ---------- */
 @theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-q-answered: var(--q-answered);
+  --color-q-marked: var(--q-marked);
+  --color-timer-warn-bg: var(--timer-warn-bg);
+  --color-timer-warn-fg: var(--timer-warn-fg);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-admin-sidebar: var(--admin-sidebar);
+  --color-admin-sidebar-foreground: var(--admin-sidebar-foreground);
+  --color-admin-sidebar-muted: var(--admin-sidebar-muted);
+  --color-admin-sidebar-active: var(--admin-sidebar-active);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5rem; /* clears the sticky header when jumping to #sections */
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  body {
+    @apply bg-background text-foreground font-sans text-body antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+  ::selection {
+    background: var(--color-navy-100);
+    color: var(--color-navy-900);
+  }
+  .katex {
+    font-size: 1.05em;
+  }
+  .katex-display {
+    margin: 1rem 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0.25rem 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .scrollbar-thin-dark {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-navy-600) transparent;
+  }
+  /* Scroll reveal (components/marketing/reveal.tsx). Only hides things once JS has run. */
+  [data-reveal="hidden"] {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  [data-reveal] {
+    transition: opacity 360ms var(--ease-out), transform 360ms var(--ease-out);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-reveal="hidden"] { opacity: 1; transform: none; }
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 }
