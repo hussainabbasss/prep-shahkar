@@ -202,6 +202,43 @@ test("topic practice marks each answer, remembers it and can be reset; reports a
   await expect(page.getByText(/^0 of \d+ answered/)).toBeVisible();
 });
 
+test("practice never uses a question that is in a mock or drill, even a draft one", async () => {
+  const student = await signedIn(await createAccount("noleak", approved()));
+  const admin = await signedIn(await createAccount("noleakadmin", { role: "admin", status: "approved" }));
+  type Session = { questions: { id: string }[] };
+  const session = async () => (must(await student.rpc("get_topic_session", { p_topic_id: ids().topic })) as Session).questions.map((q) => q.id);
+  const total = async () => (must(await student.rpc("my_topic_stats")) as { topic_id: string; total: number }[]).find((t) => t.topic_id === ids().topic)!.total;
+  const answer = (id: string) => student.rpc("answer_practice", { p_question_id: id, p_selected: "A", p_time_spent: 5 });
+
+  const inTests = new Set(must(await db.from("test_questions").select("question_id"))!.map((q) => q.question_id as string));
+  const before = await session();
+  expect(before.length).toBeGreaterThan(0);
+  expect(before.filter((id) => inTests.has(id))).toEqual([]);
+  expect(await total()).toBe(before.length);
+  expect((await answer([...inTests][0])).error?.message).toContain("QUESTION_NOT_AVAILABLE");
+
+  // A question of its own, so the other practice spec keeps its questions.
+  const own = must(await db.from("questions").select("*").eq("id", before[0]).single()) as Record<string, unknown>;
+  const copy = Object.fromEntries(Object.entries(own).filter(([k]) => k !== "id" && k !== "number"));
+  const id = must(await db.from("questions").insert({ ...copy, stem: "Moves into a test" }).select("id").single())!.id as string;
+  let testId: string | null = null;
+  const save = async (type: string) => {
+    testId = must(await admin.rpc("save_test", { p: { id: testId, name: "Leak check", description: "", type, duration_seconds: 600, marks_correct: 4, marks_wrong: 0, marks_skipped: 0, status: "draft", visible_from: null }, p_questions: [id] })) as string;
+  };
+  try {
+    expect(await session()).toContain(id);
+    for (const [type, shown] of [["topical", true], ["mock", false], ["speed", false]] as const) {
+      await save(type);
+      expect((await session()).includes(id), type).toBe(shown);
+      expect(await total(), type).toBe((await session()).length);
+    }
+    expect((await answer(id)).error?.message).toContain("QUESTION_NOT_AVAILABLE");
+  } finally {
+    if (testId) must(await db.from("tests").delete().eq("id", testId));
+    must(await db.from("questions").delete().eq("id", id));
+  }
+});
+
 test("a new student sees sensible empty screens and can send feedback", async ({ page }) => {
   test.setTimeout(90_000);
   const watch = watchErrors(page);

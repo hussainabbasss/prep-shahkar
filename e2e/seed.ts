@@ -63,6 +63,16 @@ export async function seed() {
   const mock2 = await make("Mock Exam 2", "mock", 165, mocks[1].questionIds);
   const drill = await make("Linear sprint", "speed", 10, questions.filter((q) => q.subject === "maths").slice(0, 10).map((q) => q.id));
 
+  // Practice skips questions that are in a test, so it needs some of its own.
+  must(await admin.rpc("import_questions", {
+    p_file: "practice.xlsx", p_total: 3, p_errors: 0, p_publish: true, p_passages: [],
+    p_rows: [1, 2, 3].map((n) => ({
+      topic_id: topicId.get("Linear functions"), difficulty: "easy", stem: `If $f(x) = ${n}x + 1$, what is $f(2)$?`,
+      options: ["A", "B", "C", "D"].map((key, i) => ({ key, text: `$${2 * n + i}$` })), correct_option: "B",
+      explanation: `$${n} \\times 2 + 1 = ${2 * n + 1}$.`, method_tag: null, est_time_seconds: 60, tags: [], passage_ref: null,
+    })),
+  }));
+
   must(await db.from("cutoffs").insert({ program: "BBA", year: 2026, round: 1, maths_cutoff: 100, english_cutoff: 100, total_cutoff: 220, is_current: true }));
   must(await db.from("announcements").insert({ text: "A new mock is out.", type: "info", active_from: inDays(-1), active_to: inDays(5) }));
   must(await db.from("referral_codes").insert({ code: "SEEDED", ambassador_name: "Seed Person", commission: 100 }));

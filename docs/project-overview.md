@@ -201,6 +201,7 @@ Available from the result screen and review mode. Student chooses what to includ
 - Each topic card: question count, progress (answered / total), accuracy, last practised
 - Session: instant checking with explanation after each answer; "Reset topic progress" option
 - Students can choose difficulty (Easy / Medium / Hard / Mixed)
+- Questions used in a mock or speed drill (even a draft one) never appear here, so practice can't give away a test's answers
 
 **Topics follow IBA's published syllabus** (SAT level, all undergraduate programs, applicable from the Fall 2027 admission tests). Nothing outside it is included.
 
