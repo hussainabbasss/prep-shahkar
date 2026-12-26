@@ -17,5 +17,6 @@ export function mayOpen(p: AccessRow, path: string) {
   if (under(path, "/admin")) return home === "/admin";
   if (under(path, "/app")) return home === "/app" || home === "/admin";
   if (path === "/resubmit") return home === "/resubmit" || home === "/expired"; // renewing uses the same form
+  if (path === "/pay") return home === "/pending"; // the page checks whether a payment is already waiting
   return path === home;
 }

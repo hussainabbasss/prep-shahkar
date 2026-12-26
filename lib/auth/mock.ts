@@ -9,6 +9,7 @@ const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString(
 export const mockAccounts: Record<string, () => AccessRow> = {
   student: () => ({ role: "student", status: "approved", access_expires_at: inDays(120) }),
   admin: () => ({ role: "admin", status: "approved", access_expires_at: null }),
+  unpaid: () => ({ role: "student", status: "pending", access_expires_at: null }),
   pending: () => ({ role: "student", status: "pending", access_expires_at: null }),
   rejected: () => ({ role: "student", status: "rejected", access_expires_at: null }),
   expired: () => ({ role: "student", status: "approved", access_expires_at: inDays(-3) }),

@@ -14,6 +14,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   if (isMock) {
     const access = mockAccess(request.cookies.get(MOCK_COOKIE)?.value);
     if (!access) return guestPage ? NextResponse.next() : NextResponse.redirect(new URL("/login", request.url));
+    if (path === "/pending" && request.cookies.get(MOCK_COOKIE)?.value === "unpaid") return NextResponse.redirect(new URL("/pay", request.url));
     return mayOpen(access, path) ? NextResponse.next() : NextResponse.redirect(new URL(homeFor(access), request.url));
   }
   const { url, publishableKey } = supabaseEnv();
@@ -62,9 +63,16 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     event.waitUntil(Promise.resolve(admin.from("user_sessions").update({ last_seen_at: new Date().toISOString() }).eq("session_id", claims.session_id)));
   }
 
-  return mayOpen(profile.data, path) ? response : go(homeFor(profile.data));
+  if (!mayOpen(profile.data, path)) return go(homeFor(profile.data));
+  if (path === "/pending") {
+    // Registered but hasn't sent a payment yet.
+    const { data: waiting, error: failed } = await supabase.from("payments").select("id").eq("user_id", claims.sub).eq("status", "pending").limit(1);
+    if (failed) return unavailable();
+    if (!waiting.length) return go("/pay");
+  }
+  return response;
 }
 
 export const config = {
-  matcher: ["/app/:path*", "/admin/:path*", "/login", "/register", "/pending", "/resubmit", "/expired", "/suspended"],
+  matcher: ["/app/:path*", "/admin/:path*", "/login", "/register", "/pay", "/pending", "/resubmit", "/expired", "/suspended"],
 };

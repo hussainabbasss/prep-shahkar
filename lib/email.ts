@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getSettings } from "@/lib/data";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { site } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -63,9 +63,16 @@ export async function sendDecision(to: string, v: { name: string; approved: bool
   });
 }
 
+/** Sent when someone registers, so they can pay later. */
+export const sendPayLink = (to: string, name: string, price: number, accounts: { method: string; title: string; number: string }[]) => send({
+  to, subject: "Finish your registration: pay to unlock your account",
+  body: `Hi ${firstName(name)},\n\nYour Shahkar Prep account is ready. To unlock it, send ${formatMoney(price)} to any of these accounts:\n\n${accounts.map((a) => `${a.method}: ${a.number} (${a.title})`).join("\n")}\n\nThen use the button below to add your transaction ID and a screenshot of your payment. You may need to log in first. We check every payment by hand, usually within a few hours.`,
+  button: { label: "Upload your payment screenshot", path: "/pay" },
+});
+
 export const sendReceived = (to: string, name: string) => send({
-  to, subject: "We've got your registration",
-  body: `Hi ${firstName(name)},\n\nThanks for registering. We're checking your payment now, usually within a few hours. We'll email you as soon as it's approved.`,
+  to, subject: "We've got your payment",
+  body: `Hi ${firstName(name)},\n\nThanks for sending your payment. We're checking it now, usually within a few hours. We'll email you as soon as it's approved.`,
   button: { label: "Check your status", path: "/pending" },
 });
 

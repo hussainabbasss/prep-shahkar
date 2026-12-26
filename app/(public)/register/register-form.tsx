@@ -7,7 +7,6 @@ import type { z } from "zod";
 
 import { InlineAlert } from "@/components/product/feedback";
 import { Field } from "@/components/product/field";
-import { FileDropzone } from "@/components/product/file-dropzone";
 import { PasswordInput } from "@/components/public/password-input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,14 +15,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { finishLogin, mockLogin, registerStudent } from "@/lib/auth/actions";
 import { isMock } from "@/lib/auth/mock-flag";
 import { MOCK_PASSWORD } from "@/lib/auth/mock";
-import { shrinkImage } from "@/lib/shrink-image";
 import { createClient } from "@/lib/supabase/client";
-import { registrationSchema, screenshotSchema } from "@/lib/validation/account";
+import { registrationSchema } from "@/lib/validation/account";
 import { useHydrated } from "@/lib/use-hydrated";
 
-const schema = registrationSchema.extend({ screenshot: screenshotSchema });
-type Input_ = z.input<typeof schema>;
-type Values = z.output<typeof schema>;
+type Input_ = z.input<typeof registrationSchema>;
+type Values = z.output<typeof registrationSchema>;
 
 function Section({ step, title, description, children }: { step: number; title: string; description?: string; children: React.ReactNode }) {
   return (
@@ -41,15 +38,12 @@ function Section({ step, title, description, children }: { step: number; title: 
   );
 }
 
-type Account = { method: string; title: string; number: string };
-
-export function RegisterForm({ programs, price, accounts }: { programs: string[]; price: number; accounts: Account[] }) {
+export function RegisterForm({ programs }: { programs: string[] }) {
   const hydrated = useHydrated();
-  const methods = accounts.map((a) => a.method);
   const [loading, setLoading] = useState(false);
   const { register, control, handleSubmit, setError, formState: { errors } } = useForm<Input_, unknown, Values>({
-    resolver: zodResolver(schema),
-    defaultValues: { amount: String(price), referral: "" },
+    resolver: zodResolver(registrationSchema),
+    defaultValues: { referral: "" },
   });
   const a = (k: keyof Input_) => ({
     "aria-invalid": !!errors[k] || undefined,
@@ -60,22 +54,21 @@ export function RegisterForm({ programs, price, accounts }: { programs: string[]
     setLoading(true);
     try {
       const form = new FormData();
-      for (const [k, value] of Object.entries(v)) if (k !== "screenshot" && value !== undefined) form.set(k, String(value));
-      form.set("screenshot", await shrinkImage(v.screenshot));
+      for (const [k, value] of Object.entries(v)) if (value !== undefined) form.set(k, String(value));
       const result = await registerStudent(form);
       if (!result.ok) {
         setLoading(false);
         return setError((result.field ?? "root") as keyof Values | "root", { message: result.message }, { shouldFocus: true });
       }
       if (isMock) {
-        await mockLogin("pending@example.com", MOCK_PASSWORD);
-        return window.location.assign("/pending");
+        await mockLogin("unpaid@example.com", MOCK_PASSWORD);
+        return window.location.assign("/pay");
       }
-      // Sign in on this device so the student can follow their status without logging in again.
+      // Sign in on this device so the student can pay without logging in again.
       const { error } = await createClient().auth.signInWithPassword({ email: v.email, password: v.password });
       const login = error ? null : await finishLogin();
       // A full page load, so nothing cached from before the account change is reused.
-      window.location.assign(login?.ok ? login.to : "/login?reason=registered");
+      window.location.assign(login?.ok ? (result.emailed ? "/pay?emailed=1" : "/pay") : "/login?reason=registered");
     } catch {
       setLoading(false);
       setError("root", { message: "We couldn't reach the server. Check your connection and try again." });
@@ -99,7 +92,7 @@ export function RegisterForm({ programs, price, accounts }: { programs: string[]
           <Field id="fullName" label="Full name" required error={errors.fullName?.message} className="md:col-span-2">
             <Input id="fullName" autoComplete="name" {...a("fullName")} {...register("fullName")} />
           </Field>
-          <Field id="email" label="Email" required error={errors.email?.message} helper="We'll send your approval here.">
+          <Field id="email" label="Email" required error={errors.email?.message} helper="We'll send your payment link and approval here.">
             <Input id="email" type="email" autoComplete="email" {...a("email")} {...register("email")} />
           </Field>
           <Field id="phone" label="Phone (WhatsApp)" required error={errors.phone?.message}>
@@ -135,46 +128,13 @@ export function RegisterForm({ programs, price, accounts }: { programs: string[]
               </Select>
             )} />
           </Field>
-        </div>
-      </Section>
-
-      <Section step={3} title="Payment" description={`Send Rs ${price.toLocaleString("en-US")} to any of these accounts, then enter the details exactly as they appear on your receipt.`}>
-        <ul className="grid gap-3 sm:grid-cols-3" aria-label="Our payment accounts">
-          {accounts.map((a) => (
-            <li key={a.method} className="flex flex-col gap-0.5 rounded-md border bg-background p-3">
-              <span className="text-overline uppercase text-muted-foreground">{a.method}</span>
-              <span className="tabular text-body-sm font-semibold break-all">{a.number}</span>
-              <span className="text-caption text-muted-foreground">{a.title}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="grid gap-5 md:grid-cols-2">
-          <Field id="method" label="Payment method" required error={errors.method?.message}>
-            <Controller name="method" control={control} render={({ field }) => (
-              <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger id="method" className="w-full" {...a("method")}><SelectValue placeholder="How did you pay?" /></SelectTrigger>
-                <SelectContent>{methods.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
-              </Select>
-            )} />
-          </Field>
-          <Field id="amount" label="Amount paid (Rs)" required error={errors.amount?.message}>
-            <Input id="amount" inputMode="numeric" className="tabular" {...a("amount")} {...register("amount")} />
-          </Field>
-          <Field id="transactionId" label="Transaction ID / reference number" required error={errors.transactionId?.message} className="md:col-span-2">
-            <Input id="transactionId" className="tabular uppercase" autoCapitalize="characters" {...a("transactionId")} {...register("transactionId")} />
-          </Field>
-          <Field id="screenshot" label="Payment screenshot" required error={errors.screenshot?.message} className="md:col-span-2">
-            <Controller name="screenshot" control={control} render={({ field }) => (
-              <FileDropzone id="screenshot" invalid={!!errors.screenshot} onFileChange={(f) => field.onChange(f ?? undefined)} />
-            )} />
-          </Field>
           <Field id="referral" label="Referral code" error={errors.referral?.message} helper="Optional. From a Shahkar Prep ambassador.">
-            <Input id="referral" className="uppercase" {...register("referral")} />
+            <Input id="referral" className="uppercase" {...a("referral")} {...register("referral")} />
           </Field>
         </div>
       </Section>
 
-      <Section step={4} title="Before you submit">
+      <Section step={3} title="Before you submit">
         <div className="flex flex-col gap-4">
           {([
             ["terms", <>I agree to the <a href="/terms" target="_blank" className="font-semibold text-info hover:underline">terms of use</a> and <a href="/privacy" target="_blank" className="font-semibold text-info hover:underline">privacy policy</a>.</>],
@@ -194,7 +154,7 @@ export function RegisterForm({ programs, price, accounts }: { programs: string[]
         </div>
       </Section>
 
-      <Button type="submit" disabled={!hydrated} size="lg" loading={loading} className="w-full md:w-auto md:self-end">Submit registration</Button>
+      <Button type="submit" disabled={!hydrated} size="lg" loading={loading} className="w-full md:w-auto md:self-end">Create account</Button>
     </form>
   );
 }

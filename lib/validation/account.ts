@@ -19,7 +19,7 @@ export const paymentSchema = z.object({
   amount: z.string().trim().regex(/^[1-9]\d{0,6}$/, "Enter the amount in rupees, numbers only."),
 });
 
-export const registrationSchema = detailsSchema.extend(paymentSchema.shape).extend({
+export const registrationSchema = detailsSchema.extend({
   email: z.string().trim().toLowerCase().email("Enter a valid email address."),
   password: passwordSchema,
   institution: z.string().trim().min(2, "Enter your school or college.").max(160, "That name is too long."),

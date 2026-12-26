@@ -372,13 +372,21 @@ export async function getAdminBadges() {
 }
 
 export async function getAdminStats(days: number | null = 30, round: number | null = null) {
-  const [s, referrals, bank] = await Promise.all([rpc<Row>("admin_stats", { p_days: days, p_round: round }), listReferralCodes(), listQuestionsAdmin()]);
+  const db = await createClient();
+  const [s, referrals, bank, waiting] = await Promise.all([
+    rpc<Row>("admin_stats", { p_days: days, p_round: round }), listReferralCodes(), listQuestionsAdmin(),
+    all((a, b) => {
+      const q = db.from("profiles").select("id, payments!payments_user_id_fkey(status)").eq("role", "student").eq("status", "pending");
+      return (round ? q.eq("target_round", round) : q).order("id").range(a, b);
+    }),
+  ]);
+  const unpaid = waiting.filter((p) => !p.payments.some((x: Row) => x.status === "pending")).length;
   const qs = bank.map((b) => b.question);
   const published = qs.filter((q) => q.status === "published");
   const measured = published.filter((q) => q.timesAnswered >= 5).sort((a, b) => a.percentCorrect - b.percentCorrect);
   return {
     totals: {
-      approved: s.approved, pending: s.pending, rejected: s.rejected, revenue: s.revenue, approvalsToday: s.approvals_today, approvalsWeek: s.approvals_week,
+      approved: s.approved, pending: waiting.length - unpaid, unpaid, rejected: s.rejected, revenue: s.revenue, approvalsToday: s.approvals_today, approvalsWeek: s.approvals_week,
       active7d: s.active_7d, attemptsToday: s.attempts_today, questionsAnswered: s.questions_answered,
     },
     daily: (s.daily as Row[]).map((d) => ({
@@ -437,8 +445,8 @@ const toPayment = (p: Row, duplicateWarning?: string): Payment => ({
 
 export async function listStudents() {
   const db = await createClient();
-  const rows = await all((a, b) => db.from("profiles").select(`${PERSON}, attempts(count)`).eq("role", "student").order("created_at", { ascending: false }).order("id").range(a, b));
-  return rows.map((p) => ({ student: toProfile(p), attempts: p.attempts[0]?.count ?? 0 }));
+  const rows = await all((a, b) => db.from("profiles").select(`${PERSON}, attempts(count), payments!payments_user_id_fkey(status)`).eq("role", "student").order("created_at", { ascending: false }).order("id").range(a, b));
+  return rows.map((p) => ({ student: toProfile(p), attempts: p.attempts[0]?.count ?? 0, unpaid: p.status === "pending" && !p.payments.some((x: Row) => x.status === "pending") }));
 }
 
 export async function getStudentDetail(id: string) {

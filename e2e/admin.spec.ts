@@ -63,7 +63,7 @@ test("suspend, unsuspend, extend and change a student", async ({ page }) => {
   await expect(dialog.getByRole("button", { name: /^Suspend/ })).toBeDisabled();
   await dialog.getByLabel(/Reason/).fill("Sharing");
   await dialog.getByRole("button", { name: /^Suspend/ }).click();
-  await expect(page.getByText("Action Person suspended")).toBeVisible();
+  await expect(page.getByText("Action Person suspended", { exact: true })).toBeVisible();
   expect((await read()).status).toBe("suspended");
   await page.getByRole("button", { name: /^Unsuspend/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: /^Unsuspend/ }).click();

@@ -9,7 +9,7 @@ export function watchErrors(page: Page) {
     if (/Download the React DevTools|\[Fast Refresh\]|favicon/i.test(t)) return;
     errors.push(t);
   });
-  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  page.on("pageerror", (e) => errors.push(`pageerror on ${page.url()}: ${e.message}`));
   return {
     errors,
     expectNone: () => expect(errors, errors.join("\n\n")).toEqual([]),
@@ -23,4 +23,4 @@ export async function noHorizontalScroll(page: Page) {
 
 /** Saved sign-in for a page: admin pages need the admin, app pages the student, the rest a visitor. */
 export const stateFor = (path: string) =>
-  path.startsWith("/admin") ? "e2e/.auth/admin.json" : path.startsWith("/app") ? "e2e/.auth/student.json" : path === "/pending" ? "e2e/.auth/pending.json" : { cookies: [], origins: [] };
+  path.startsWith("/admin") ? "e2e/.auth/admin.json" : path.startsWith("/app") ? "e2e/.auth/student.json" : path === "/pending" ? "e2e/.auth/pending.json" : path === "/pay" ? "e2e/.auth/unpaid.json" : { cookies: [], origins: [] };

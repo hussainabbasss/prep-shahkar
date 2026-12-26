@@ -8,14 +8,15 @@ import { FileDropzone } from "@/components/product/file-dropzone";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { resubmitPayment } from "@/lib/auth/actions";
+import { sendPayment } from "@/lib/auth/actions";
 import { shrinkImage } from "@/lib/shrink-image";
 import { paymentSchema } from "@/lib/validation/account";
 import { useHydrated } from "@/lib/use-hydrated";
 
 type Account = { method: string; title: string; number: string };
 
-export function ResubmitForm({ accounts, price }: { accounts: Account[]; price: number }) {
+/** Our accounts, then the student's payment details and screenshot. Used for first payments, corrections and renewals. */
+export function PaymentForm({ accounts, price }: { accounts: Account[]; price: number }) {
   const hydrated = useHydrated();
   const [loading, setLoading] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -34,7 +35,7 @@ export function ResubmitForm({ accounts, price }: { accounts: Account[]; price: 
     setLoading(true);
     try {
       form.set("screenshot", await shrinkImage(file));
-      const result = await resubmitPayment(form);
+      const result = await sendPayment(form);
       // A full page load, so nothing cached from before the account change is reused.
       if (result.ok) return window.location.assign("/pending");
       setErrors({ [result.field ?? "form"]: result.message });
@@ -50,8 +51,11 @@ export function ResubmitForm({ accounts, price }: { accounts: Account[]; price: 
       <ul className="flex flex-col divide-y rounded-md border" aria-label="Our payment accounts">
         {accounts.map((x) => (
           <li key={x.method} className="flex flex-wrap items-baseline justify-between gap-x-3 px-3 py-2 text-body-sm">
-            <span className="text-muted-foreground">{x.method}</span>
-            <span className="tabular font-semibold">{x.number}</span>
+            <span className="flex flex-col">
+              <span>{x.method}</span>
+              <span className="text-caption text-muted-foreground">{x.title}</span>
+            </span>
+            <span className="tabular font-semibold break-all">{x.number}</span>
           </li>
         ))}
       </ul>

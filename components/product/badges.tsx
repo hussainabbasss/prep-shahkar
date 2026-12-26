@@ -6,6 +6,7 @@ import {
   Clock3,
   Circle,
   TriangleIcon,
+  Wallet,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -13,8 +14,9 @@ import type { AccountStatus, Difficulty, PredictorBand, FlagStatus } from "@/lib
 import { cn } from "@/lib/utils";
 
 /** Status badges: styling.md §9.6. Icon + label, never colour alone (R6). */
-export function StatusBadge({ status }: { status: AccountStatus | "pending" | "approved" | "rejected" }) {
+export function StatusBadge({ status }: { status: AccountStatus | "unpaid" }) {
   const map = {
+    unpaid: { tone: "neutral", icon: Wallet, label: "Not paid" },
     pending: { tone: "warning", icon: Clock3, label: "Pending" },
     approved: { tone: "success", icon: CircleCheck, label: "Approved" },
     rejected: { tone: "danger", icon: CircleX, label: "Rejected" },

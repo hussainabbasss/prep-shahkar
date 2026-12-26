@@ -29,7 +29,7 @@ export default async function setup(config: FullConfig) {
     await page.getByLabel("Email").fill(a.email);
     await page.getByLabel("Password", { exact: true }).fill(a.password);
     await page.getByRole("button", { name: "Log in" }).click();
-    await page.waitForURL({ student: /\/app$/, admin: /\/admin$/, pending: /\/pending$/ }[name]!);
+    await page.waitForURL({ student: /\/app$/, admin: /\/admin$/, pending: /\/pending$/, unpaid: /\/pay$/ }[name]!);
     await page.context().storageState({ path: `e2e/.auth/${name}.json` });
   }));
   await browser.close();

@@ -44,7 +44,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-h1-m md:text-h1">{s.fullName}</h1>
-              <StatusBadge status={s.status} />
+              <StatusBadge status={s.status === "pending" && !d.payments.some((p) => p.status === "pending") ? "unpaid" : s.status} />
             </div>
             <p className="text-body text-muted-foreground">
               {s.email} · {s.phone}

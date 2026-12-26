@@ -23,7 +23,7 @@ const schema = z.object({
 
 const notices = {
   device: { title: "You were logged out", body: "Your account was used on another device. You can be logged in on up to 2 devices." },
-  registered: { title: "Registration received", body: "Log in to follow your payment status." },
+  registered: { title: "Your account is ready", body: "Log in to pay and upload your payment screenshot." },
   reset: { title: "Password changed", body: "Log in with your new password." },
 } as const;
 

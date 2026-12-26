@@ -38,6 +38,7 @@ export async function seed() {
     student: await createAccount("student", approved()),
     admin: await createAccount("admin", { role: "admin", status: "approved" }),
     pending: await createAccount("pending"),
+    unpaid: await createAccount("unpaid"),
   };
   must(await db.from("settings").upsert([
     { key: "payment_accounts", value: [{ method: "JazzCash", title: "Shahkar Prep", number: "0300 0000000" }], is_public: true },

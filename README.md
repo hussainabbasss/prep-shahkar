@@ -80,7 +80,7 @@ After `node e2e/build.mts`, set `E2E_SKIP_BUILD=1` to skip the build. Set `E2E_R
 ## Where things live
 
 ```
-app/(public)/          landing, register, login, password, pending, resubmit, expired, suspended, legal
+app/(public)/          landing, register, pay, login, password, pending, resubmit, expired, suspended, legal
 app/app/(panel)/       student panel (sidebar shell)
 app/app/(exam)/        test-taking screen (no sidebar, rule R9)
 app/admin/             admin panel

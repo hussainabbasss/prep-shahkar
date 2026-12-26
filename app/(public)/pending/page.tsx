@@ -9,12 +9,13 @@ import { Button } from "@/components/ui/button";
 export const metadata: Metadata = { title: "Payment being verified" };
 
 const steps = [
-  { label: "Registration received", done: true },
+  { label: "Payment details received", done: true },
   { label: "Payment being verified", current: true },
   { label: "Payment approved" },
   { label: "Start practising" },
 ];
 
+/** The middleware sends students who haven't paid yet to /pay instead. */
 export default function PendingPage() {
   return (
     <AuthCard

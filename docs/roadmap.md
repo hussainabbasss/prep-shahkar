@@ -62,7 +62,7 @@ flowchart LR
 - [x] All screens read data through one data-access layer (`lib/data/*`) so Step 2 swaps sample data for Supabase **without touching the UI**
 
 ### 1.4 Screens (all states: loading, empty, error, success)
-- [x] **Public:** landing, register (with screenshot upload and the 3 required checkboxes), login, forgot/reset password, pending, resubmit, terms, privacy
+- [x] **Public:** landing, register (with the 3 required checkboxes), pay (accounts and screenshot upload), login, forgot/reset password, pending, resubmit, terms, privacy
 - [x] **Student:** dashboard, mocks list + intro, **test-taking screen** (desktop + mobile bottom-sheet palette, passage layout, keyboard shortcuts), submit dialog, result, review, topicals, topic session (instant feedback), drills, history, progress, flags, feedback, profile (with devices)
 - [x] **Admin:** stats dashboard, payments queue + detail drawer, students list + detail, question bank, question editor with live preview, bulk import (upload → validation preview), tests list + builder, topics, cut-offs, flags, feedback inbox, announcements, settings, audit log
 - [x] Charts (Recharts) themed with the `chart-*` tokens
@@ -89,9 +89,9 @@ flowchart LR
 - [ ] Generated TypeScript types from the database; `lib/data/*` switched from sample data to Supabase
 
 ### 2.2 Registration, login and access
-- [x] Registration server action: Zod validation, auth user + `profiles` row (`pending`) + screenshot upload + `payments` row; duplicate transaction ID blocked
+- [x] Registration server action: Zod validation, auth user + `profiles` row (`pending`), then a separate payment step (`/pay`): screenshot upload + `payments` row; duplicate transaction ID blocked
 - [x] Login, logout, forgot/reset password
-- [x] Middleware: `/app/*` only for `approved` and not expired; `pending` → `/pending`, `rejected` → reason + `/resubmit`, `expired` → renewal page, `suspended` → blocked
+- [x] Middleware: `/app/*` only for `approved` and not expired; `pending` → `/pay` until a payment is sent, then `/pending`, `rejected` → reason + `/resubmit`, `expired` → renewal page, `suspended` → blocked
 - [x] Resubmit flow after rejection
 - [x] Two-device limit: sessions recorded in `user_sessions`, the oldest is signed out on a third login, with the "used on another device" message
 

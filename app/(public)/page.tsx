@@ -59,7 +59,7 @@ const inclusions = [
 
 const faqs = (s: Settings) => [
   { q: "How long does my access last?", a: `${s.accessMonths} month${s.accessMonths === 1 ? "" : "s"} from the day we approve your payment.` },
-  { q: "How does approval work?", a: "Pay to one of the accounts on the registration form, then enter your transaction ID and add a screenshot. We check every payment by hand, usually within a few hours. Log in any time to see where yours is." },
+  { q: "How does approval work?", a: "Register first, then pay to one of the accounts we show you and add your transaction ID and a screenshot. You can pay straight away, or later from the link we email you. We check every payment by hand, usually within a few hours. Log in any time to see where yours is." },
   { q: "Can I use it on more than one device?", a: s.maxDevices === 1 ? "You can be logged in on one device at a time. Your progress follows you when you switch." : `Yes. You can be logged in on up to ${s.maxDevices} devices at once, for example your phone and a laptop. Your progress follows you, so you can start a mock on one and finish on the other.` },
   { q: "Can I get a refund?", a: s.refundText },
   { q: "What format do the mocks follow?", a: "45 Maths and 45 English multiple-choice questions, 4 marks each, 2 hours 45 minutes on one shared timer, and no negative marking. If IBA changes the pattern, we update the mocks." },

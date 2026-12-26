@@ -8,7 +8,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const receipt = { name: "receipt.png", mimeType: "image/png", buffer: png };
 const txn = () => `E2E${Date.now()}${Math.floor(Math.random() * 1000)}`;
 
-async function fillRegistration(page: Page, email: string, transactionId: string) {
+async function fillRegistration(page: Page, email: string) {
   await page.goto("/register");
   await page.getByLabel("Full name").fill("Test Student");
   await page.getByLabel("Email").fill(email);
@@ -16,13 +16,16 @@ async function fillRegistration(page: Page, email: string, transactionId: string
   await page.locator("#password").fill(password);
   await page.getByLabel("City").fill("Karachi");
   await page.getByLabel("School or college").fill("Test College");
-  for (const [box, option] of [["Program", "BBA"], ["Test round", "Round 2"], ["Payment method", "JazzCash"]]) {
+  for (const [box, option] of [["Program", "BBA"], ["Test round", "Round 2"]]) {
     await page.getByRole("combobox", { name: box }).click();
     await page.getByRole("option", { name: option }).click();
   }
-  await page.getByLabel("Transaction ID / reference number").fill(transactionId);
-  await page.locator("#screenshot").setInputFiles(receipt);
   for (const id of ["terms", "refunds", "affiliation"]) await page.locator(`#${id}`).click();
+}
+async function sendReceipt(page: Page, transactionId: string) {
+  await page.getByLabel("Transaction ID").fill(transactionId);
+  await page.locator("#screenshot").setInputFiles(receipt);
+  await page.getByRole("button", { name: "Send payment" }).click();
 }
 test("visits are counted once per browser and tied to the account that registers", async ({ page, request }) => {
   test.setTimeout(90_000);
@@ -38,9 +41,11 @@ test("visits are counted once per browser and tied to the account that registers
   const admin = await signedIn(await createAccount("visits", { role: "admin", ...approved() }));
   const stats = async () => (await admin.rpc("site_stats", { p_days: 7 })).data as { visitors: number; registered: number; buyers: number };
   const email = newEmail("visitor");
-  await fillRegistration(page, email, txn());
-  await page.getByRole("button", { name: "Submit registration" }).click();
-  await expect(page).toHaveURL(/\/pending/);
+  await fillRegistration(page, email);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/pay/);
+  await sendReceipt(page, txn());
+  await expect(page).toHaveURL(/\/pending$/, { timeout: 20_000 });
   const link = async () => (await db.from("site_visitors").select("user_id").eq("id", id).single()).data!.user_id as string;
   const student = await link();
   expect((await db.from("profiles").select("email").eq("id", student).single()).data!.email).toBe(email);
@@ -73,30 +78,65 @@ async function logIn(page: Page, a: { email: string; password: string }) {
 
 test("empty registration lists every problem and focuses the first", async ({ page }) => {
   await page.goto("/register");
-  await expect(page.getByRole("list", { name: "Our payment accounts" }).getByText("JazzCash")).toBeVisible();
-  await page.getByRole("button", { name: "Submit registration" }).click();
+  await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("alert").filter({ hasText: /Please fix \d+ fields below/ })).toBeVisible();
-  for (const text of ["Enter your full name.", "Upload a screenshot of your payment.", "Choose your test round.", "Please confirm you understand the refund policy."]) await expect(page.getByText(text)).toBeVisible();
+  for (const text of ["Enter your full name.", "Choose your test round.", "Please confirm you understand the refund policy."]) await expect(page.getByText(text)).toBeVisible();
   await expect(page.getByLabel("Full name")).toBeFocused();
 });
 
-test("register, get rejected, resubmit, get approved, log in", async ({ page }) => {
-  test.setTimeout(90_000);
+test("register, pay later, get rejected, resubmit, get approved, log in", async ({ page, browser }) => {
+  test.setTimeout(120_000);
   const watch = watchErrors(page);
   const email = newEmail("cycle");
   const id = txn();
-  await fillRegistration(page, email, id.toLowerCase());
+  await fillRegistration(page, email);
   await page.getByLabel(/Referral code/).fill("NOTREAL");
-  await page.getByRole("button", { name: "Submit registration" }).click();
+  await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("We don't recognise that code.", { exact: false })).toBeVisible();
   await page.getByLabel(/Referral code/).fill("seeded");
-  await page.getByRole("button", { name: "Submit registration" }).click();
-  await expect(page).toHaveURL(/\/pending$/, { timeout: 25_000 });
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/pay\?emailed=1$/, { timeout: 25_000 });
+  await expect(page.getByText(`We've emailed a link to this page to ${email}.`, { exact: false })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Our payment accounts" }).getByText("0300 0000000")).toBeVisible();
 
   const { data: p } = await db.from("profiles").select("*").eq("email", email).single();
   expect(p).toMatchObject({ full_name: "Test Student", status: "pending", role: "student", target_program: "BBA", target_round: 2 });
   expect(p.referral_code_id).toBeTruthy();
-  expect(mailTo(email).map((m) => m.subject)).toEqual(["We've got your registration"]);
+  expect((await db.from("payments").select("id").eq("user_id", p.id)).data).toEqual([]);
+  const [mail] = mailTo(email);
+  expect(mail.subject).toBe("Finish your registration: pay to unlock your account");
+  expect(mail.text).toContain("JazzCash: 0300 0000000");
+
+  // The app stays closed, and an admin sees who hasn't paid.
+  for (const path of ["/app", "/pending"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/pay$/);
+  }
+  const staff = await browser.newPage({ baseURL: test.info().project.use.baseURL, storageState: "e2e/.auth/admin.json" });
+  await staff.goto("/admin/students");
+  await staff.getByLabel("Search students").fill(email);
+  await expect(staff.getByRole("row", { name: email }).getByText("Not paid")).toBeVisible();
+
+  // Pay later: log out, open the link in the email, log in, and the upload form is there.
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto(mail.text.match(/http\S+\/pay/)![0]);
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/pay$/, { timeout: 20_000 });
+  await page.getByRole("button", { name: "Send payment" }).click();
+  await expect(page.getByText("Upload a screenshot of your payment.")).toBeVisible();
+  await sendReceipt(page, id.toLowerCase());
+  await expect(page).toHaveURL(/\/pending$/, { timeout: 20_000 });
+  expect(mailTo(email).map((m) => m.subject)).toEqual([mail.subject, "We've got your payment"]);
+  await page.goto("/pay");
+  await expect(page).toHaveURL(/\/pending$/);
+  await staff.reload();
+  await staff.getByLabel("Search students").fill(email);
+  await expect(staff.getByRole("row", { name: email }).getByText("Pending")).toBeVisible();
+  await staff.close();
   const { data: pay } = await db.from("payments").select("*").eq("user_id", p.id).single();
   expect(pay).toMatchObject({ transaction_id: id, amount: 1000, status: "pending" });
   expect((await db.storage.from("payment-proofs").download(pay.screenshot_path)).data?.type).toContain("webp");
@@ -121,24 +161,26 @@ test("register, get rejected, resubmit, get approved, log in", async ({ page }) 
   watch.expectNone();
 });
 
-test("a used email or transaction ID is refused and leaves nothing behind", async ({ page }) => {
+test("a used email or transaction ID is refused", async ({ page }) => {
   const existing = await createAccount("taken");
   const used = txn();
   await db.from("payments").insert({ user_id: existing.id, method: "JazzCash", transaction_id: used, amount: 1000, screenshot_path: "x", screenshot_hash: "x" }).throwOnError();
   const email = newEmail("dup");
-  await fillRegistration(page, email, used);
-  await page.getByRole("button", { name: "Submit registration" }).click();
-  await expect(page.getByText("This transaction ID has already been used.", { exact: false })).toBeVisible();
-  expect((await db.from("profiles").select("id").eq("email", email)).data).toHaveLength(0);
-  await page.getByLabel("Transaction ID / reference number").fill(txn());
-  await page.getByLabel("Email").fill(existing.email);
-  await page.getByRole("button", { name: "Submit registration" }).click();
+  await fillRegistration(page, existing.email);
+  await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("This email is already registered. Log in instead.")).toBeVisible();
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/pay/, { timeout: 25_000 });
+  await sendReceipt(page, used);
+  await expect(page.getByText("This transaction ID has already been used.", { exact: false })).toBeVisible();
+  const { data: p } = await db.from("profiles").select("id").eq("email", email).single();
+  expect((await db.from("payments").select("id").eq("user_id", p!.id)).data).toEqual([]);
 });
 
 test("forms can't leak a password into the URL before the page is ready", async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled: false, baseURL: test.info().project.use.baseURL });
-  for (const [path, name] of [["/login", "Log in"], ["/register", "Submit registration"], ["/reset-password", "Save new password"]]) {
+  for (const [path, name] of [["/login", "Log in"], ["/register", "Create account"], ["/reset-password", "Save new password"]]) {
     await page.goto(path);
     await expect(page.locator("form").getByRole("button", { name })).toBeDisabled();
   }
@@ -146,9 +188,11 @@ test("forms can't leak a password into the URL before the page is ready", async 
 });
 
 test("a fake image is refused", async ({ page }) => {
-  await fillRegistration(page, newEmail("fake"), txn());
+  await logIn(page, await createAccount("fake"));
+  await expect(page).toHaveURL(/\/pay$/);
+  await page.getByLabel("Transaction ID").fill(txn());
   await page.locator("#screenshot").setInputFiles({ ...receipt, buffer: Buffer.from("not an image") });
-  await page.getByRole("button", { name: "Submit registration" }).click();
+  await page.getByRole("button", { name: "Send payment" }).click();
   await expect(page.getByText("We couldn't read that image.", { exact: false })).toBeVisible();
 });
 

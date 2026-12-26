@@ -40,7 +40,7 @@ Shahkar Prep is a paid web platform for students preparing for the IBA Karachi u
 
 | State | Meaning | Can log in? |
 | --- | --- | --- |
-| `pending` | Registered, payment screenshot submitted, waiting for admin | No: sees a "Your payment is being verified" page |
+| `pending` | Registered. Either hasn't paid yet (no payment waiting), or has sent a payment and is waiting for admin | No: sees the payment page (`/pay`) until they send a payment, then "We're verifying your payment" (`/pending`) |
 | `approved` | Payment verified | Yes, full access until `access_expires_at` |
 | `rejected` | Payment couldn't be verified | No: sees the reason and a "Resubmit payment" option |
 | `suspended` | Blocked by admin (e.g. account sharing) | No |
@@ -50,17 +50,15 @@ Shahkar Prep is a paid web platform for students preparing for the IBA Karachi u
 
 ## 3. Registration and payment flow
 
-1. **Landing page** (`/`) explains the product, price and payment details (JazzCash / Easypaisa / bank account numbers set by admin in Settings).
-2. Student pays outside the app.
-3. **Registration form** (`/register`):
+1. **Landing page** (`/`) explains the product and price.
+2. **Registration form** (`/register`), with no payment needed:
    - Full name, email, phone (WhatsApp), password, city, school/college
    - Target program (BS CS, BBA, BS ACF, BS Economics, etc.) and target round (Round 1/2/3)
-   - Payment method (dropdown), transaction ID / reference number, amount paid
-   - **Payment screenshot upload** (image, max 5 MB, jpg/png/webp)
    - Optional ambassador / referral code
    - Required checkboxes: agrees to the terms, understands that **refunds are not applicable**, and the "not affiliated with IBA" notice
-4. On submit: Supabase Auth user is created, a `profiles` row is created with `status = pending`, the screenshot goes to the private `payment-proofs` bucket, and a `payments` row is created.
-5. Student sees `/pending`: "We're verifying your payment, usually within X hours. You'll get an email."
+3. On submit: Supabase Auth user and `profiles` row are created with `status = pending`, the student is signed in and taken to `/pay`, and an email goes out with the payment accounts and a link to `/pay`.
+4. **Payment page** (`/pay`), straight away or any time later after logging in: payment accounts (set by admin in Settings), payment method, transaction ID, amount, and the **payment screenshot** (image, max 5 MB, jpg/png/webp). The screenshot goes to the private `payment-proofs` bucket and a `payments` row is created. Admins see students who haven't paid as "Not paid".
+5. Student sees `/pending`: "We're verifying your payment", and gets an email saying we have it.
 6. **Admin reviews** in the Payments queue: views screenshot, checks transaction ID, approves or rejects with a reason.
 7. **On approval:** status → `approved`, `access_expires_at` = approval date + 6 months, and an **approval email** is sent: "Your payment is verified — you can now log in" with a login link.
 8. **On rejection:** status → `rejected`, **rejection email** with the reason and a link to resubmit (a new screenshot + transaction ID on `/resubmit`).
@@ -75,8 +73,9 @@ Login is blocked in middleware for every status except `approved`.
 ### Public
 | Route | Page |
 | --- | --- |
-| `/` | Landing page: what it is, features, price, payment instructions, FAQ |
-| `/register` | Registration + payment form |
+| `/` | Landing page: what it is, features, price, FAQ |
+| `/register` | Registration form (no payment needed) |
+| `/pay` | Payment accounts and screenshot upload, for students who haven't paid yet |
 | `/login` | Login |
 | `/forgot-password`, `/reset-password` | Password reset (Supabase Auth) |
 | `/pending` | Waiting-for-approval screen |
@@ -430,7 +429,8 @@ Useful **views / functions:**
 
 | Trigger | Email |
 | --- | --- |
-| Registration submitted | "We've received your registration — your payment is being verified" |
+| Registration submitted | "Finish your registration": the price, our payment accounts and a link to `/pay` |
+| First payment sent | "We've got your payment": we're checking it |
 | Payment approved | "You're in — log in to Shahkar Prep" with login link and access expiry |
 | Payment rejected | Reason + link to `/resubmit` |
 | Password reset | Supabase Auth email (custom template) |

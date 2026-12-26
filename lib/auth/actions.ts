@@ -5,7 +5,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { findReferralCode, getPrograms, getSettings } from "@/lib/data";
-import { emailIsOn, sendPasswordReset, sendReceived } from "@/lib/email";
+import { emailIsOn, sendPasswordReset, sendPayLink, sendReceived } from "@/lib/email";
 import { allow, clientIp } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -14,6 +14,7 @@ import { VISITOR_COOKIE, VISITOR_ID } from "@/lib/visits";
 import { getAccount } from "./account";
 import { MOCK_COOKIE, MOCK_PASSWORD, mockAccess } from "./mock";
 import { isMock } from "./mock-flag";
+import { hasPendingPayment } from "./pending-payment";
 import { fail, readImage, savePayment, transactionUsed } from "./payment";
 import { homeFor, mayOpen } from "./routes";
 
@@ -31,26 +32,21 @@ export async function mockLogin(email: string, password: string, next?: string):
   return { ok: true, to: next && APP_PATH.test(next) && mayOpen(access, next) ? next : homeFor(access) };
 }
 
-export async function registerStudent(form: FormData): Promise<ActionResult> {
+/** Creates the account only. The student pays on /pay, straight away or later. */
+export async function registerStudent(form: FormData): Promise<{ ok: true; emailed: boolean } | Extract<ActionResult, { ok: false }>> {
   const raw = Object.fromEntries(form);
   const parsed = registrationSchema.safeParse({ ...raw, terms: raw.terms === "true", refunds: raw.refunds === "true", affiliation: raw.affiliation === "true" });
   if (!parsed.success) return firstIssue(parsed.error);
-  const file = screenshotSchema.safeParse(form.get("screenshot"));
-  if (!file.success) return fail(file.error.issues[0].message, "screenshot");
   const v = parsed.data;
   if (!(await getPrograms()).includes(v.program)) return fail("Choose the program you're aiming for.", "program");
   if (v.referral && !(await findReferralCode(v.referral))) return fail("We don't recognise that code. Check it, or leave this empty.", "referral");
 
-  if (isMock) return { ok: true }; // checked, but not saved
-  if (!(await getSettings()).paymentAccounts.length) return fail("Registration isn't open yet. Please check back soon.");
+  if (isMock) return { ok: true, emailed: false }; // checked, but not saved
+  const { paymentAccounts, price } = await getSettings();
+  if (!paymentAccounts.length) return fail("Registration isn't open yet. Please check back soon.");
   if (!(await allow(`register:${await clientIp()}`, 30, 3600))) return fail("Too many registrations from this connection. Try again in an hour.");
 
   const admin = createAdminClient();
-  const used = await transactionUsed(admin, v.transactionId);
-  if (used) return used;
-  const shot = await readImage(file.data);
-  if (!shot.ok) return shot;
-
   // Confirmed straight away: an admin checks every payment before the account can do anything.
   const { data, error } = await admin.auth.admin.createUser({
     email: v.email,
@@ -67,10 +63,8 @@ export async function registerStudent(form: FormData): Promise<ActionResult> {
     console.error("registration failed:", error.code, error.message);
     return fail("We couldn't create your account. Try again in a minute.");
   }
-  const saved = await savePayment(admin, data.user.id, v, shot);
-  if (!saved.ok) await admin.auth.admin.deleteUser(data.user.id); // never leave an account without a payment
-  else await Promise.all([sendReceived(v.email, v.fullName), linkVisitor(admin, data.user.id)]);
-  return saved;
+  const [email] = await Promise.all([sendPayLink(v.email, v.fullName, price, paymentAccounts), linkVisitor(admin, data.user.id)]);
+  return { ok: true, emailed: email === "sent" };
 }
 
 /** Ties this browser's earlier visits to the new account, for the conversion rate on the admin dashboard. */
@@ -81,11 +75,13 @@ async function linkVisitor(admin: ReturnType<typeof createAdminClient>, userId: 
   if (error) console.error("visitor not linked:", error.message);
 }
 
-/** For rejected students (corrected payment) and expired students (renewal). */
-export async function resubmitPayment(form: FormData): Promise<ActionResult> {
+/** For new students (first payment), rejected students (corrected payment) and expired students (renewal). */
+export async function sendPayment(form: FormData): Promise<ActionResult> {
   const account = await getAccount();
   if (!account) return fail("Log in again to continue.");
-  if (account.home !== "/resubmit" && account.home !== "/expired") return fail("There's nothing to resubmit on this account.");
+  const first = account.home === "/pending";
+  if (!first && account.home !== "/resubmit" && account.home !== "/expired") return fail("This account doesn't need a payment.");
+  if (first && (await hasPendingPayment(account.profile.id))) return fail("We already have your payment and we're checking it now.");
   const parsed = paymentSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return firstIssue(parsed.error);
   const file = screenshotSchema.safeParse(form.get("screenshot"));
@@ -95,7 +91,7 @@ export async function resubmitPayment(form: FormData): Promise<ActionResult> {
     (await cookies()).set(MOCK_COOKIE, "pending", { httpOnly: true, sameSite: "lax", path: "/" });
     return { ok: true };
   }
-  if (!(await allow(`resubmit:${account.profile.id}`, 10, 3600))) return fail("Too many tries. Wait an hour, or contact us.");
+  if (!(await allow(`pay:${account.profile.id}`, 10, 3600))) return fail("Too many tries. Wait an hour, or contact us.");
 
   const admin = createAdminClient();
   const used = await transactionUsed(admin, parsed.data.transactionId);
@@ -106,6 +102,7 @@ export async function resubmitPayment(form: FormData): Promise<ActionResult> {
   if (!saved.ok) return saved;
   const { error } = await admin.from("profiles").update({ status: "pending" }).eq("id", account.profile.id).neq("status", "suspended");
   if (error) return fail("Your payment was saved, but we couldn't update your account. Contact us.");
+  if (first) await sendReceived(account.profile.email, account.profile.fullName);
   return { ok: true };
 }
 

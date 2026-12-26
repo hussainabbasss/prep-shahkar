@@ -12,9 +12,11 @@ import type { Profile } from "@/lib/types";
 import { AdminTable, MobileCard, MobileList, THead, Td, Th, Tr } from "./table";
 import { FilterSelect, SearchInput, Toolbar } from "./toolbar";
 
-type Row = { student: Profile; attempts: number };
+type Row = { student: Profile; attempts: number; unpaid: boolean };
+/** "unpaid" is a pending student who hasn't sent a payment yet. */
+const statusOf = (r: Row) => (r.unpaid ? "unpaid" as const : r.student.status);
 
-const statuses = ["pending", "approved", "rejected", "suspended", "expired"] as const;
+const statuses = ["unpaid", "pending", "approved", "rejected", "suspended", "expired"] as const;
 
 export function StudentsTable({ rows, programs }: { rows: Row[]; programs: string[] }) {
   const [q, setQ] = useState("");
@@ -27,11 +29,12 @@ export function StudentsTable({ rows, programs }: { rows: Row[]; programs: strin
   const cities = useMemo(() => [...new Set(rows.map((r) => r.student.city).filter(Boolean))].sort(), [rows]);
   const codes = useMemo(() => [...new Set(rows.map((r) => r.student.referralCode).filter(Boolean) as string[])], [rows]);
 
-  const visible = rows.filter(({ student: s }) => {
+  const visible = rows.filter((r) => {
+    const s = r.student;
     const text = q.trim().toLowerCase();
     return (
       (!text || [s.fullName, s.email, s.phone].some((v) => v.toLowerCase().includes(text))) &&
-      (status === "all" || s.status === status) &&
+      (status === "all" || statusOf(r) === status) &&
       (program === "all" || s.targetProgram === program) &&
       (city === "all" || s.city === city) &&
       (round === "all" || String(s.targetRound) === round) &&
@@ -46,8 +49,8 @@ export function StudentsTable({ rows, programs }: { rows: Row[]; programs: strin
 
   const exportCsv = () => {
     const header = ["Name", "Email", "Phone", "City", "Institution", "Program", "Round", "Status", "Referral", "Signed up", "Access until"];
-    const lines = visible.map(({ student: s }) =>
-      [s.fullName, s.email, s.phone, s.city, s.institution, s.targetProgram, s.targetRound, s.status, s.referralCode ?? "", s.createdAt.slice(0, 10), s.accessExpiresAt?.slice(0, 10) ?? ""]
+    const lines = visible.map(({ student: s, unpaid }) =>
+      [s.fullName, s.email, s.phone, s.city, s.institution, s.targetProgram, s.targetRound, unpaid ? "not paid" : s.status, s.referralCode ?? "", s.createdAt.slice(0, 10), s.accessExpiresAt?.slice(0, 10) ?? ""]
         // A leading = + - @ would run as a formula in Excel, so those cells are marked as text.
         .map((v) => `"${String(v).replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""')}"`)
         .join(","),
@@ -63,7 +66,7 @@ export function StudentsTable({ rows, programs }: { rows: Row[]; programs: strin
     <div className="flex flex-col gap-4">
       <Toolbar onClear={clear} active={active}>
         <SearchInput value={q} onChange={setQ} placeholder="Name, email or phone" label="Search students" />
-        <FilterSelect label="Status" value={status} onChange={setStatus} options={statuses.map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) }))} />
+        <FilterSelect label="Status" value={status} onChange={setStatus} options={statuses.map((s) => ({ value: s, label: s === "unpaid" ? "Not paid" : s[0].toUpperCase() + s.slice(1) }))} />
         <FilterSelect label="Program" value={program} onChange={setProgram} options={programs.map((p) => ({ value: p, label: p }))} />
         <FilterSelect label="City" value={city} onChange={setCity} options={cities.map((c) => ({ value: c, label: c }))} />
         <FilterSelect label="Round" value={round} onChange={setRound} options={["1", "2", "3"].map((r) => ({ value: r, label: `Round ${r}` }))} className="md:w-36" />
@@ -96,7 +99,7 @@ export function StudentsTable({ rows, programs }: { rows: Row[]; programs: strin
               </tr>
             </THead>
             <tbody>
-              {visible.map(({ student: s, attempts }) => (
+              {visible.map(({ student: s, attempts, unpaid }) => (
                 <Tr key={s.id}>
                   <Td>
                     <Link href={`/admin/students/${s.id}`} className="flex flex-col rounded-xs hover:underline">
@@ -104,7 +107,7 @@ export function StudentsTable({ rows, programs }: { rows: Row[]; programs: strin
                       <span className="text-caption text-muted-foreground">{s.email}</span>
                     </Link>
                   </Td>
-                  <Td><StatusBadge status={s.status} /></Td>
+                  <Td><StatusBadge status={unpaid ? "unpaid" : s.status} /></Td>
                   <Td>{s.targetProgram}</Td>
                   <Td numeric>{s.targetRound}</Td>
                   <Td>{s.city}</Td>
@@ -117,14 +120,14 @@ export function StudentsTable({ rows, programs }: { rows: Row[]; programs: strin
             </tbody>
           </AdminTable>
           <MobileList>
-            {visible.map(({ student: s }) => (
+            {visible.map(({ student: s, unpaid }) => (
               <MobileCard key={s.id}>
                 <div className="flex items-start justify-between gap-3">
                   <Link href={`/admin/students/${s.id}`} className="flex flex-col">
                     <span className="font-semibold">{s.fullName}</span>
                     <span className="text-caption text-muted-foreground">{s.email}</span>
                   </Link>
-                  <StatusBadge status={s.status} />
+                  <StatusBadge status={unpaid ? "unpaid" : s.status} />
                 </div>
                 <p className="text-body-sm text-muted-foreground">{s.targetProgram} · Round {s.targetRound} · {s.city}</p>
               </MobileCard>

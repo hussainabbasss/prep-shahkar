@@ -323,6 +323,7 @@ export async function getAdminStats(days: number | null = 30, round: number | nu
     totals: {
       approved: approved.length + 212,
       pending: db.students.filter((s) => s.status === "pending").length,
+      unpaid: 0,
       rejected: db.students.filter((s) => s.status === "rejected").length,
       revenue: revenue + 212 * db.settings.price,
       approvalsToday: 5,
@@ -364,6 +365,7 @@ export async function listStudents() {
     db.students.map((s) => ({
       student: s,
       attempts: s.id === db.currentStudent.id ? db.attempts.length : (s.id.length * 3) % 9,
+      unpaid: s.status === "pending" && !db.payments.some((p) => p.userId === s.id && p.status === "pending"),
     })),
   );
 }
