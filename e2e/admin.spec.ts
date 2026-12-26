@@ -287,6 +287,8 @@ test("dashboard filters change the address and the figures", async ({ page }) =>
   await page.getByRole("radio", { name: "7 days" }).click();
   await expect(page).toHaveURL(/range=7/);
   await expect(page.getByText("Approved payments, last 7 days")).toBeVisible();
+  await expect(page.getByText("Public pages, last 7 days")).toBeVisible();
+  await expect(page.getByText("Unique visitors").first()).toBeVisible();
 });
 
 test("design catalogue shows light and dark side by side", async ({ page }) => {

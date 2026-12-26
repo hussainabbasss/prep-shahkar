@@ -17,6 +17,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      // Clear of the save bar and the phone menu, which sit at the bottom of the screen.
+      offset={{ bottom: 88, right: 24 }}
+      mobileOffset={{ bottom: 88 }}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

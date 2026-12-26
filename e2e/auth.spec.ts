@@ -24,6 +24,46 @@ async function fillRegistration(page: Page, email: string, transactionId: string
   await page.locator("#screenshot").setInputFiles(receipt);
   for (const id of ["terms", "refunds", "affiliation"]) await page.locator(`#${id}`).click();
 }
+test("visits are counted once per browser and tied to the account that registers", async ({ page, request }) => {
+  test.setTimeout(90_000);
+  const counted = () => page.waitForResponse((r) => r.url().endsWith("/visit"));
+  await Promise.all([counted(), page.goto("/")]);
+  const id = (await page.context().cookies()).find((c) => c.name === "sp_visitor")!.value;
+  const views = async () => (await db.from("page_views").select("path").eq("visitor_id", id).order("id")).data!.map((v) => v.path);
+  await Promise.all([counted(), page.reload()]);
+  await page.goto("/login");
+  await page.waitForLoadState("networkidle");
+  expect(await views()).toEqual(["/", "/"]);
+
+  const admin = await signedIn(await createAccount("visits", { role: "admin", ...approved() }));
+  const stats = async () => (await admin.rpc("site_stats", { p_days: 7 })).data as { visitors: number; registered: number; buyers: number };
+  const email = newEmail("visitor");
+  await fillRegistration(page, email, txn());
+  await page.getByRole("button", { name: "Submit registration" }).click();
+  await expect(page).toHaveURL(/\/pending/);
+  const link = async () => (await db.from("site_visitors").select("user_id").eq("id", id).single()).data!.user_id as string;
+  const student = await link();
+  expect((await db.from("profiles").select("email").eq("id", student).single()).data!.email).toBe(email);
+  expect((await stats()).registered).toBeGreaterThan(0);
+  await db.from("payments").update({ status: "approved", reviewed_at: new Date().toISOString() }).eq("user_id", student);
+  const after = await stats();
+  expect(after.buyers).toBeGreaterThan(0);
+  expect(after.visitors).toBeGreaterThanOrEqual(after.registered);
+
+  // Students, bots and unknown pages are left out, and nobody but an admin can read the totals.
+  const before = (await db.from("page_views").select("id", { count: "exact", head: true }).eq("visitor_id", id)).count;
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  expect((await db.from("page_views").select("id", { count: "exact", head: true }).eq("visitor_id", id)).count).toBe(before);
+  const bot = await request.post("/visit", { data: "/", headers: { "user-agent": "Googlebot", "content-type": "text/plain" } });
+  const odd = await request.post("/visit", { data: "/nope", headers: { "content-type": "text/plain" } });
+  for (const r of [bot, odd]) expect([r.status(), r.headers()["set-cookie"]]).toEqual([204, undefined]);
+  const plain = await signedIn(await createAccount("nosy", approved()));
+  expect((await plain.rpc("site_stats", {})).error).not.toBeNull();
+  expect((await plain.from("page_views").select("id")).error).not.toBeNull();
+  expect((await plain.rpc("record_view", { p_visitor: id, p_path: "/" })).error).not.toBeNull();
+});
+
 async function logIn(page: Page, a: { email: string; password: string }) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(a.email);

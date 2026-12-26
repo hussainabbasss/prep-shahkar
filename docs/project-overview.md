@@ -242,6 +242,8 @@ The No-Calculator Lab was dropped in December 2026. Every solution shows the han
 - Total students (approved), pending approvals, rejected, revenue (sum of approved payments), new approvals today / this week
 - Active students (logged in within 7 days), attempts today, total questions answered
 
+**Website visitors:** page views, unique visitors (one per browser), the share who registered and the share who bought (an approved payment), plus visits per day. Counts the public pages only (`lib/visits.ts`), not login or logged-in people, and ignores the round filter.
+
 **Charts:**
 - Approvals and revenue per day (line)
 - Attempts per day by type (stacked bars)
@@ -386,7 +388,12 @@ All tables have `id uuid primary key default gen_random_uuid()` and `created_at 
 
 **notifications** — `user_id`, `type` (e.g. `rescored`, `flag_resolved`), `payload`, `read_at`
 
+**site_visitors** — `id` (random, from the `sp_visitor` cookie), `first_seen`, `user_id` (set on registration)
+
+**page_views** — `visitor_id`, `path`, `viewed_at`
+
 Useful **views / functions:**
+- `site_stats(days)`: visits and conversion for the admin dashboard
 - `question_stats` view: times answered, % correct, option distribution, avg time
 - `topic_accuracy(user_id)` function for dashboards
 - `attempt_comparison(attempt_id)` function: diff against the previous and best attempt of the same test (scores, counts, topics, questions that changed)

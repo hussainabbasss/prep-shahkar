@@ -17,6 +17,7 @@ export default function PrivacyPage() {
         <li>Your payment screenshot and transaction ID, to verify your payment.</li>
         <li>Your attempts, answers and time spent, to show your results and progress.</li>
         <li>Device names and IP addresses of your logged-in sessions, to enforce the 2-device limit.</li>
+        <li>Which of our public pages you open, using a random ID in a cookie that lasts up to a year. If you register, we link those visits to your account, to see how many visitors become students.</li>
       </ul>
       <h2>Who can see it</h2>
       <p>Only you and Shahkar Prep admins. We never sell your data.</p>

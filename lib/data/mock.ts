@@ -304,6 +304,12 @@ export async function getAdminBadges() {
   };
 }
 
+export async function getSiteStats(days: number | null = 30) {
+  const daily = (days ? db.dailyStats.slice(-days) : db.dailyStats).map((d, i) => ({ label: d.label, views: 150 + ((i * 37) % 90), visitors: 60 + ((i * 17) % 40) }));
+  const visitors = daily.reduce((n, d) => n + d.visitors, 0);
+  return { views: daily.reduce((n, d) => n + d.views, 0), visitors, registered: Math.round(visitors * 0.09), buyers: Math.round(visitors * 0.07), since: "2026-12-01" as string | null, daily };
+}
+
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the sample numbers don't change with the filters
 export async function getAdminStats(days: number | null = 30, round: number | null = null) {
   const approved = db.students.filter((s) => s.status === "approved");

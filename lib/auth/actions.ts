@@ -10,6 +10,7 @@ import { allow, clientIp } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { detailsSchema, paymentSchema, registrationSchema, screenshotSchema, type ActionResult } from "@/lib/validation/account";
+import { VISITOR_COOKIE, VISITOR_ID } from "@/lib/visits";
 import { getAccount } from "./account";
 import { MOCK_COOKIE, MOCK_PASSWORD, mockAccess } from "./mock";
 import { isMock } from "./mock-flag";
@@ -68,8 +69,16 @@ export async function registerStudent(form: FormData): Promise<ActionResult> {
   }
   const saved = await savePayment(admin, data.user.id, v, shot);
   if (!saved.ok) await admin.auth.admin.deleteUser(data.user.id); // never leave an account without a payment
-  else await sendReceived(v.email, v.fullName);
+  else await Promise.all([sendReceived(v.email, v.fullName), linkVisitor(admin, data.user.id)]);
   return saved;
+}
+
+/** Ties this browser's earlier visits to the new account, for the conversion rate on the admin dashboard. */
+async function linkVisitor(admin: ReturnType<typeof createAdminClient>, userId: string) {
+  const visitor = (await cookies()).get(VISITOR_COOKIE)?.value;
+  if (!visitor || !VISITOR_ID.test(visitor)) return;
+  const { error } = await admin.from("site_visitors").update({ user_id: userId }).eq("id", visitor).is("user_id", null);
+  if (error) console.error("visitor not linked:", error.message);
 }
 
 /** For rejected students (corrected payment) and expired students (renewal). */

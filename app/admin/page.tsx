@@ -11,8 +11,8 @@ import { StatCard } from "@/components/product/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getAdminStats } from "@/lib/data";
-import { formatMinutes, formatMoney } from "@/lib/format";
+import { getAdminStats, getSiteStats } from "@/lib/data";
+import { formatDate, formatMinutes, formatMoney } from "@/lib/format";
 import type { Question } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -21,7 +21,8 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const q = await searchParams;
   const range = ["7", "30", "90", "all"].includes(q.range ?? "") ? q.range! : "30";
   const round = ["1", "2", "3"].includes(q.round ?? "") ? q.round! : "all";
-  const s = await getAdminStats(range === "all" ? null : Number(range), round === "all" ? null : Number(round));
+  const days = range === "all" ? null : Number(range);
+  const [s, site] = await Promise.all([getAdminStats(days, round === "all" ? null : Number(round)), getSiteStats(days)]);
   const period = range === "all" ? "all time" : `last ${range} days`;
   const chartPeriod = `last ${range === "all" ? 90 : range} days`;
   const t = s.totals;
@@ -29,6 +30,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const avgLast = scored.at(-1)?.avgMock;
   const daily = s.daily.map(({ label, approvals, mock, topical, speed }) => ({ label, approvals, mock, topical, speed }));
   const total = (k: "approvals" | "mock" | "topical" | "speed") => daily.reduce((n, d) => n + d[k], 0);
+  const share = (n: number) => (site?.visitors ? `${Math.round((n / site.visitors) * 1000) / 10}%` : "—");
   const slowest = s.content.avgTimeByTopic[0];
 
   return (
@@ -47,6 +49,39 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           <StatCard label="Questions answered" value={t.questionsAnswered.toLocaleString("en-US")} hint={period[0].toUpperCase() + period.slice(1)} />
           <StatCard label="Avg mock score" value={avgLast ?? "—"} suffix={avgLast === undefined ? undefined : "/ 360"} hint={scored.length ? `Latest day with a mock, ${scored.at(-1)!.label}` : "No mocks finished yet"} />
         </div>
+      </section>
+
+      <section aria-labelledby="traffic" className="flex flex-col gap-4">
+        <SectionTitle><span id="traffic">Website visitors</span></SectionTitle>
+        {!site ? (
+          <p className="rounded-lg border bg-card p-4 text-body-sm text-muted-foreground">Visitor figures aren&apos;t available. Check that the site visits SQL file has been run in Supabase.</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <StatCard label="Page views" value={site.views.toLocaleString("en-US")} hint={`Public pages, ${period}`} />
+              <StatCard label="Unique visitors" value={site.visitors.toLocaleString("en-US")} hint="Counted once per browser" />
+              <StatCard label="Visitors who registered" value={share(site.registered)} hint={`${site.registered.toLocaleString("en-US")} of ${site.visitors.toLocaleString("en-US")} visitors`} />
+              <StatCard label="Visitors who bought" value={share(site.buyers)} hint={`Conversion rate: ${site.buyers.toLocaleString("en-US")} of ${site.visitors.toLocaleString("en-US")} visitors`} />
+            </div>
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle as="h3">Visits per day</CardTitle>
+                  <CardDescription>
+                    {chartPeriod[0].toUpperCase() + chartPeriod.slice(1)}, all rounds. Logged-in students and admins aren&apos;t counted.
+                    {site.since && ` Counting began on ${formatDate(site.since)}.`}
+                  </CardDescription>
+                </div>
+              </CardHeader>
+              {!site.since ? <NoData /> : <TrendChart
+                data={site.daily}
+                xKey="label"
+                series={[{ key: "views", label: "Page views", color: 1 }, { key: "visitors", label: "Unique visitors", color: 2 }]}
+                summary={`${site.daily.reduce((n, d) => n + d.views, 0)} page views in the ${chartPeriod}.`}
+              />}
+            </Card>
+          </>
+        )}
       </section>
 
       <section className="grid gap-4 xl:grid-cols-2">

@@ -27,6 +27,7 @@ export const {
   listNotifications,
   getAdminBadges,
   getAdminStats,
+  getSiteStats,
   listPayments,
   listStudents,
   getStudentDetail,

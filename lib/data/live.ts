@@ -402,6 +402,20 @@ export async function getAdminStats(days: number | null = 30, round: number | nu
   };
 }
 
+/** Visits to the public pages. Null when they can't be read, so the rest of the dashboard still opens. */
+export async function getSiteStats(days: number | null = 30) {
+  const { data, error } = await (await createClient()).rpc("site_stats", { p_days: days });
+  if (error) {
+    console.error("site_stats:", error.message);
+    return null;
+  }
+  const s = data as Row;
+  return {
+    views: s.views as number, visitors: s.visitors as number, registered: s.registered as number, buyers: s.buyers as number, since: s.since as string | null,
+    daily: (s.daily as Row[]).map((d) => ({ label: dayLabel(d.date), views: d.views as number, visitors: d.visitors as number })),
+  };
+}
+
 const PERSON = "*, referral_codes(code)";
 export async function listPayments() {
   const db = await createClient();

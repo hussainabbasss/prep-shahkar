@@ -51,9 +51,9 @@ test.describe("landing page", () => {
     await page.goto("/#faq");
     const q = page.getByRole("button", { name: "Can I get a refund?" });
     await q.click();
-    await expect(page.getByText("Refunds are not applicable once your payment has been approved, so")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Can I get a refund?" })).toBeVisible();
     await q.click();
-    await expect(page.getByText("Refunds are not applicable once your payment has been approved, so")).toBeHidden();
+    await expect(page.getByRole("region", { name: "Can I get a refund?" })).toBeHidden();
   });
 
   test("register buttons lead to the form", async ({ page }) => {
