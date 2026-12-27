@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { orderBooks } from "@/lib/actions/books";
+import { BOOKS_REFUND } from "@/lib/books";
 import { formatMoney } from "@/lib/format";
 import { shrinkImage } from "@/lib/shrink-image";
 import type { Settings } from "@/lib/types";
@@ -133,6 +134,7 @@ function OrderForm({ price, accounts, person }: Props) {
         <Field id="order-screenshot" label="Payment screenshot" required error={errors.screenshot}>
           <FileDropzone id="order-screenshot" invalid={!!errors.screenshot} onFileChange={setFile} />
         </Field>
+        <p className="text-body-sm text-muted-foreground">{BOOKS_REFUND}</p>
         <div className="flex gap-3">
           <Button type="button" variant="secondary" size="lg" disabled={loading} onClick={() => setStep(1)}><ArrowLeft /> Back</Button>
           <Button type="submit" size="lg" loading={loading} className="flex-1">Place order</Button>

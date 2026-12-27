@@ -60,6 +60,7 @@ test("buy the book pack, then follow it to delivery", async ({ page, browser }) 
   await expect(dialog.getByRole("heading", { name: "Pay Rs 5,000" })).toBeVisible();
   await dialog.getByRole("button", { name: "Place order" }).click();
   await expect(dialog.getByText("Upload a screenshot of your payment.")).toBeVisible();
+  await expect(dialog.getByText(/within 7 days of delivery/)).toBeVisible();
   const paid = tx();
   await dialog.getByLabel(/Transaction ID/).fill(paid);
   await dialog.locator('input[type="file"]').setInputFiles({ name: "paid.png", mimeType: "image/png", buffer: await picture() });
@@ -73,6 +74,7 @@ test("buy the book pack, then follow it to delivery", async ({ page, browser }) 
   expect(saved).toMatchObject({ price: 5000, status: "placed", transaction_id: paid, method: "JazzCash" });
   const mine = page.getByRole("article", { name: `Order #${saved!.number}` });
   await expect(mine.getByText("Checking payment")).toBeVisible();
+  await expect(page.getByText(/within 7 days of delivery/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Buy now" })).toHaveCount(0);
   expect(mailTo(buyer.email)[0].subject).toBe(`We got your book order #${saved!.number}`);
 

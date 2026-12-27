@@ -5,7 +5,7 @@ Shahkar Prep is a paid web platform for students preparing for the IBA Karachi u
 - **Live at:** `prep.shahkar.store` (subdomain of an existing domain)
 - **Access model:** pay to register. There is no free tier and no public quiz. Nobody can log in until an admin approves their payment.
 - **Access period:** 6 months from the date of approval.
-- **Refunds:** not applicable. Stated on the landing page, the registration form (required checkbox) and the terms page.
+- **Refunds:** not applicable. Stated on the landing page, the registration form (required checkbox) and the terms page. Printed books: damaged or wrong books are replaced free if reported within 7 days of delivery, with no other returns or refunds (shown before paying, on My books and in the terms).
 - **Devices:** an account can be logged in on at most 2 devices at a time.
 - **Not affiliated with IBA Karachi.** This must be stated in the footer and on the registration page.
 

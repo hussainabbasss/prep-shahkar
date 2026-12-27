@@ -16,6 +16,9 @@ export const offerBooks = (p: Pick<Profile, "role" | "approvedAt">, pack: Settin
   pack.open && !!orders?.every((o) => o.status === "cancelled") &&
   (p.role === "admin" || (!!p.approvedAt && now - new Date(p.approvedAt).getTime() >= OFFER_AFTER_DAYS * 86_400_000));
 
+/** The rule for books, shown before paying, on My books and in the terms. */
+export const BOOKS_REFUND = "If your books arrive damaged or we send the wrong ones, tell us within 7 days of delivery and we'll replace them for free. We don't accept other returns or give refunds on books.";
+
 /** Holds the ID of the student who closed the big card, so someone else on the same device still sees it. */
 export const BOOKS_COOKIE = "books_small";
 

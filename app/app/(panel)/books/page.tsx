@@ -1,5 +1,6 @@
 import { BookOpen } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { BooksCard } from "@/components/books/books-card";
 import { OrderBadge } from "@/components/books/order-badge";
@@ -8,7 +9,7 @@ import { EmptyState, InlineAlert } from "@/components/product/feedback";
 import { PageHeader } from "@/components/product/page-header";
 import { Card } from "@/components/ui/card";
 import { requireAccount } from "@/lib/auth/account";
-import { isActive, orderUpdate } from "@/lib/books";
+import { BOOKS_REFUND, isActive, orderUpdate } from "@/lib/books";
 import { getSettings, listMyOrders } from "@/lib/data";
 import { formatDate, formatMoney } from "@/lib/format";
 
@@ -47,6 +48,7 @@ export default async function BooksPage() {
           </dl>
         </Card>
       ))}
+      {!!orders?.length && <p className="text-body-sm text-muted-foreground">{BOOKS_REFUND} You can reach us on the <Link href="/app/feedback" className="font-semibold text-info underline underline-offset-4">Feedback</Link> page.</p>}
       {canBuy && <BooksCard pack={settings.bookPack} accounts={settings.paymentAccounts} profile={profile} />}
       {orders?.length === 0 && !canBuy && <EmptyState icon={BookOpen} title="No orders yet" description="Book orders are closed right now. Check back soon." />}
     </div>
