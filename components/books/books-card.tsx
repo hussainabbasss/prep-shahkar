@@ -1,3 +1,4 @@
+import { Truck } from "lucide-react";
 import Image from "next/image";
 
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +15,7 @@ const fan = ["z-0 -rotate-6 translate-x-[14%] translate-y-[4%]", "z-10 -translat
 export function BooksCard({ pack, accounts, profile, compact }: { compact?: boolean; pack: Settings["bookPack"]; accounts: Settings["paymentAccounts"]; profile: Profile }) {
   const saving = pack.fullPrice - pack.price;
   const price = (
+    <div className="flex flex-col gap-1.5">
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className={cn("tabular", compact ? "text-h4" : "text-h2-m md:text-h2")}>{formatMoney(pack.price)}</span>
       {saving > 0 && (
@@ -23,6 +25,8 @@ export function BooksCard({ pack, accounts, profile, compact }: { compact?: bool
         </>
       )}
     </p>
+    <p className="flex items-center gap-1.5 text-body-sm font-semibold"><Truck className="size-4 text-success" aria-hidden /> Delivery included</p>
+    </div>
   );
   const covers = packBooks.map((b, i) => (
     <li key={b.title} className={cn("relative w-1/3 max-w-44", fan[i])}>

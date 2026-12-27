@@ -86,7 +86,7 @@ function OrderForm({ price, accounts, person }: Props) {
         <p className="text-overline text-muted-foreground uppercase">Step {step} of 2</p>
         <DialogTitle>{step === 1 ? "Where should we send your books?" : `Pay ${formatMoney(price)}`}</DialogTitle>
         <DialogDescription>
-          {step === 1 ? "Maths textbook, English textbook and the Grand Test." : "Send the money to one of these accounts, then upload your screenshot."}
+          {step === 1 ? "Maths textbook, English textbook and the Grand Test." : "Delivery is included. Send the money to one of these accounts, then upload your screenshot."}
         </DialogDescription>
       </DialogHeader>
       {errors.form && <InlineAlert tone="danger" title="Order not placed">{errors.form}</InlineAlert>}

@@ -34,6 +34,7 @@ test("buy the book pack, then follow it to delivery", async ({ page, browser }) 
   await expect(card).toContainText("Rs 5,000");
   await expect(card).toContainText("Rs 6,500");
   await expect(card).toContainText("Save Rs 1,500");
+  await expect(card).toContainText("Delivery included");
   await page.waitForLoadState("networkidle");
   const top = async (l: ReturnType<Page["locator"]>) => (await l.boundingBox())!.y;
   const standing = page.getByText("Predicted standing");
