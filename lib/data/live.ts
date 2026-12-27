@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 
 import { requireAccount } from "@/lib/auth/account";
-import { orderUpdate } from "@/lib/books";
+import { orderUpdate, soldAt } from "@/lib/books";
 import { mediaUrls } from "@/lib/media";
 import { programs } from "@/lib/programs";
 import { predict } from "@/lib/scoring";
@@ -401,20 +401,29 @@ export async function listBookOrders(): Promise<(BookOrder & { email: string; sa
 
 export async function getAdminStats(days: number | null = 30, round: number | null = null) {
   const db = await createClient();
-  const [s, referrals, bank, waiting] = await Promise.all([
+  const [s, referrals, bank, waiting, orders] = await Promise.all([
     rpc<Row>("admin_stats", { p_days: days, p_round: round }), listReferralCodes(), listQuestionsAdmin(),
     all((a, b) => {
       const q = db.from("profiles").select("id, payments!payments_user_id_fkey(status)").eq("role", "student").eq("status", "pending");
       return (round ? q.eq("target_round", round) : q).order("id").range(a, b);
     }),
+    all((a, b) => {
+      const q = db.from("book_orders").select("price, status, history, created_at, student:profiles!book_orders_user_id_fkey!inner(role)").eq("student.role", "student").neq("status", "cancelled");
+      return (round ? q.eq("student.target_round", round) : q).order("id").range(a, b);
+    }),
   ]);
+  // The same days as admin_stats: whole days in Karachi (UTC+5), today included.
+  const DAY = 86_400_000, KARACHI = 5 * 3_600_000;
+  const from = days ? (Math.floor((Date.now() + KARACHI) / DAY) - (days - 1)) * DAY - KARACHI : 0;
+  const sold = orders.filter((o) => (soldAt({ status: o.status, history: o.history, createdAt: o.created_at })?.getTime() ?? -1) >= from);
+  const bookRevenue = sold.reduce((n, o) => n + o.price, 0);
   const unpaid = waiting.filter((p) => !p.payments.some((x: Row) => x.status === "pending")).length;
   const qs = bank.map((b) => b.question);
   const published = qs.filter((q) => q.status === "published");
   const measured = published.filter((q) => q.timesAnswered >= 5).sort((a, b) => a.percentCorrect - b.percentCorrect);
   return {
     totals: {
-      approved: s.approved, pending: waiting.length - unpaid, unpaid, rejected: s.rejected, revenue: s.revenue, approvalsToday: s.approvals_today, approvalsWeek: s.approvals_week,
+      approved: s.approved, pending: waiting.length - unpaid, unpaid, rejected: s.rejected, revenue: s.revenue + bookRevenue, bookRevenue, booksSold: sold.length, booksToCheck: orders.filter((o) => o.status === "placed").length, approvalsToday: s.approvals_today, approvalsWeek: s.approvals_week,
       active7d: s.active_7d, attemptsToday: s.attempts_today, questionsAnswered: s.questions_answered,
     },
     daily: (s.daily as Row[]).map((d) => ({

@@ -39,10 +39,11 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
 
       <section aria-labelledby="totals" className="flex flex-col gap-4">
         <h2 id="totals" className="sr-only">Totals</h2>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
           <StatCard label="Approved students" value={t.approved} hint={`${t.approvalsToday} approved today, ${t.approvalsWeek} this week`} />
           <StatCard label="Pending approvals" value={t.pending} hint={t.unpaid ? `Payments to check. ${t.unpaid} more registered but not paid` : "Payments to check"} />
-          <StatCard label="Revenue" value={formatMoney(t.revenue)} hint={`Approved payments, ${period}`} />
+          <StatCard className="max-lg:col-span-2" label="Revenue" value={formatMoney(t.revenue)} hint={`${formatMoney(t.revenue - t.bookRevenue)} from access, ${formatMoney(t.bookRevenue)} from books, ${period}`} />
+          <StatCard label="Book sets sold" value={t.booksSold} hint={`Paid orders, ${period}${t.booksToCheck ? `. ${t.booksToCheck} more to check` : ""}`} />
           <StatCard label="Rejected" value={t.rejected} hint="Waiting for resubmission" />
           <StatCard label="Active (7 days)" value={t.active7d} hint="Logged in this week" />
           <StatCard label="Attempts today" value={t.attemptsToday} />

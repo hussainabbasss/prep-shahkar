@@ -23,6 +23,10 @@ export const BOOKS_REFUND = "If your books arrive damaged or we send the wrong o
 export const BOOKS_COOKIE = "books_small";
 
 export const orderSteps = ["placed", "confirmed", "packed", "shipped", "delivered"] as const satisfies readonly OrderStatus[];
+/** When the admin confirmed the money for an order. Null while it's waiting to be checked or after it's cancelled, so it isn't a sale. */
+export const soldAt = (o: Pick<BookOrder, "status" | "history" | "createdAt">) =>
+  o.status === "placed" || o.status === "cancelled" ? null : new Date(o.history.find((h) => h.status !== "placed" && h.status !== "cancelled")?.at ?? o.createdAt);
+
 export const orderStatuses = [...orderSteps, "cancelled"] as const;
 export const stepLabels: Record<OrderStatus, string> = {
   placed: "Order placed", confirmed: "Payment confirmed", packed: "Packed", shipped: "On the way", delivered: "Delivered", cancelled: "Cancelled",

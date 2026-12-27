@@ -193,3 +193,35 @@ test("a mock result says how to improve, with the books once they're offered", a
   await noHorizontalScroll(page);
   if (shots) await box.screenshot({ path: `${shots}/improve-phone.png` });
 });
+
+test("the dashboard counts book sales once the payment is confirmed", async ({ browser }) => {
+  // Round 3 keeps other tests' students out of these numbers.
+  const buyer = await createAccount("books-stats", { ...approved(), target_round: 3 });
+  const office = await browser.newContext({ storageState: "e2e/.auth/admin.json", viewport: { width: 1280, height: 800 } });
+  const admin = await office.newPage();
+  const read = async (range: string) => {
+    await admin.goto(`/admin?range=${range}&round=3`);
+    await expect(admin.getByText("Book sets sold")).toBeVisible();
+    const card = async (label: string) => (await admin.getByText(label, { exact: true }).first().locator("..").innerText()).replace(/,(?=\d)/g, "");
+    const [revenue, sets] = [await card("Revenue"), await card("Book sets sold")];
+    return { revenue: Number(/Rs (\d+)/.exec(revenue)![1]), books: Number(/(\d+) from books/.exec(revenue)![1]), sold: Number(/sold\s*(\d+)/i.exec(sets)![1]), check: Number(/(\d+) more/.exec(sets)?.[1] ?? 0) };
+  };
+  const [week, all] = [await read("7"), await read("all")];
+  const at = (days: number) => [{ status: "confirmed", at: inDays(days) }];
+  must(await db.from("book_orders").insert([
+    order(buyer, { status: "placed", history: [] }), // still to check
+    order(buyer, { status: "cancelled", history: at(-1) }),
+    order(buyer, { status: "confirmed", history: at(0) }),
+    order(buyer, { status: "delivered", history: at(-20) }),
+  ]).select("id"));
+  expect(await read("7")).toEqual({ revenue: week.revenue + 5000, books: week.books + 5000, sold: week.sold + 1, check: week.check + 1 });
+  expect(await read("all")).toEqual({ revenue: all.revenue + 10000, books: all.books + 10000, sold: all.sold + 2, check: all.check + 1 });
+  // An admin's own test order isn't a sale.
+  must(await db.from("profiles").update({ role: "admin" }).eq("id", buyer.id).select("id"));
+  expect(await read("all")).toEqual(all);
+  await snap(admin, "dashboard");
+  await admin.setViewportSize({ width: 375, height: 812 });
+  await noHorizontalScroll(admin);
+  await snap(admin, "dashboard-phone");
+  await office.close();
+});
