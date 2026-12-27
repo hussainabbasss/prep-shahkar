@@ -32,7 +32,9 @@ export async function readImage(file: File, field = "screenshot") {
   }
 }
 
-export async function savePayment(admin: Admin, userId: string, payment: z.infer<typeof paymentSchema>, shot: { image: Buffer; hash: string }): Promise<ActionResult> {
+type Row = Record<string, string | number>;
+/** Uploads the screenshot and saves the payment (or book order) it belongs to. A failed save removes the upload. */
+export async function saveWithScreenshot(admin: Admin, table: "payments" | "book_orders", userId: string, row: Row, shot: { image: Buffer; hash: string }): Promise<ActionResult> {
   const path = `${userId}/${randomUUID()}.webp`;
   const bucket = admin.storage.from("payment-proofs");
   const { error: uploadError } = await bucket.upload(path, shot.image, { contentType: "image/webp" });
@@ -40,17 +42,13 @@ export async function savePayment(admin: Admin, userId: string, payment: z.infer
     console.error("payment screenshot upload failed:", uploadError.message);
     return fail("We couldn't upload your screenshot. Try again.", "screenshot");
   }
-  const { error } = await admin.from("payments").insert({
-    user_id: userId,
-    method: payment.method,
-    transaction_id: payment.transactionId.toUpperCase(),
-    amount: Number(payment.amount),
-    screenshot_path: path,
-    screenshot_hash: shot.hash,
-  });
+  const { error } = await admin.from(table).insert({ ...row, user_id: userId, screenshot_path: path, screenshot_hash: shot.hash });
   if (!error) return { ok: true };
   await bucket.remove([path]);
   if (error.code === "23505") return fail(DUPLICATE, "transactionId");
-  console.error("payment insert failed:", error.message);
+  console.error(`saving to ${table} failed:`, error.message);
   return fail("We couldn't save your payment details. Try again.");
 }
+
+export const savePayment = (admin: Admin, userId: string, payment: z.infer<typeof paymentSchema>, shot: { image: Buffer; hash: string }) =>
+  saveWithScreenshot(admin, "payments", userId, { method: payment.method, transaction_id: payment.transactionId.toUpperCase(), amount: Number(payment.amount) }, shot);

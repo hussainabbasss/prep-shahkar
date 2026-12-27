@@ -11,6 +11,8 @@ import type { Metadata } from "next";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 
+import { BooksCard } from "@/components/books/books-card";
+import { ImproveBox } from "@/components/books/improve-box";
 import { TrendChart } from "@/components/charts";
 import { PredictorBadge } from "@/components/product/badges";
 import { ExportPdfDialog } from "@/components/product/export-pdf-dialog";
@@ -19,7 +21,8 @@ import { PageHeader, SectionTitle } from "@/components/product/page-header";
 import { DeltaChip } from "@/components/product/stat-card";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { getAttemptResult } from "@/lib/data";
+import { offerBooks } from "@/lib/books";
+import { getAttemptResult, getSettings, listMyOrders } from "@/lib/data";
 import { formatDateTime, formatMinutes, pct } from "@/lib/format";
 import type { SectionScore } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -30,7 +33,7 @@ const sectionLabel = { maths: "Maths", english: "English" } as const;
 
 export default async function ResultPage({ params }: { params: Promise<{ attemptId: string }> }) {
   const { attemptId } = await params;
-  const r = await getAttemptResult(attemptId);
+  const [r, settings, orders] = await Promise.all([getAttemptResult(attemptId), getSettings(), listMyOrders()]);
   if (!r) notFound();
   const { attempt, test, cutoff, prediction, previous, best } = r;
   const answered = attempt.correctCount + attempt.wrongCount;
@@ -40,6 +43,7 @@ export default async function ResultPage({ params }: { params: Promise<{ attempt
     marked: attempt.answers.filter((a) => a.marked).length,
     correct: attempt.correctCount,
   };
+  const weakest = r.topics.find((t) => t.accuracy < 100);
   const sec = (s: SectionScore[] | undefined, k: string) => s?.find((x) => x.key === k);
 
   return (
@@ -315,6 +319,12 @@ export default async function ResultPage({ params }: { params: Promise<{ attempt
           </Card>
         </section>
       </div>
+
+      {test.type === "mock" && attempt.scoreTotal! < attempt.maxTotal && (
+        <ImproveBox attemptId={attempt.id} score={attempt.scoreTotal!} max={attempt.maxTotal} missed={counts.wrong + counts.skipped} weakest={weakest && { ...weakest.topic, accuracy: weakest.accuracy }}>
+          {offerBooks(r.profile, settings.bookPack, orders) && <BooksCard compact pack={settings.bookPack} accounts={settings.paymentAccounts} profile={r.profile} />}
+        </ImproveBox>
+      )}
 
       <div>
         <Button asChild variant="ghost"><Link href="/app">Back to dashboard</Link></Button>

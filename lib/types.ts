@@ -258,10 +258,32 @@ export interface AuditEntry {
 
 export interface Notification {
   id: string;
-  type: "rescored" | "flag_resolved" | "feedback_reply" | "announcement";
+  type: "rescored" | "flag_resolved" | "feedback_reply" | "announcement" | "book_order";
   title: string;
   body: string;
   readAt: string | null;
+  createdAt: string;
+}
+
+export type OrderStatus = "placed" | "confirmed" | "packed" | "shipped" | "delivered" | "cancelled";
+
+export interface BookOrder {
+  id: string;
+  number: number;
+  fullName: string;
+  phone: string;
+  address: string;
+  city: string;
+  notes: string;
+  price: number;
+  method: PaymentMethod;
+  transactionId: string;
+  status: OrderStatus;
+  courier: string | null;
+  trackingNumber: string | null;
+  /** From the admin to the student. Always there when an order is cancelled. */
+  message: string | null;
+  history: { status: OrderStatus; at: string }[];
   createdAt: string;
 }
 
@@ -278,6 +300,8 @@ export interface ImportBatch {
 
 export interface Settings {
   price: number;
+  /** The printed books. Students can only order while it's open. */
+  bookPack: { price: number; fullPrice: number; open: boolean };
   accessMonths: number;
   maxDevices: number;
   refundText: string;

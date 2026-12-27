@@ -59,15 +59,15 @@ const inbox = (label: string) => `delivered+${label}@resend.dev`;
 const approved = { status: "approved", access_expires_at: inDays(180) };
 
 const boss = await account("admin@dev.shahkar.test", "Dev Admin", "Admin", { role: "admin", status: "approved" });
-const ayesha = await account(inbox("ayesha"), "Ayesha Khan", "Student with results", approved);
-await account(inbox("bilal"), "Bilal Ahmed", "Student, nothing done yet", approved);
+const ayesha = await account(inbox("ayesha"), "Ayesha Khan", "Student with results", { ...approved, approved_at: inDays(-5) }); // long enough to be offered the books
+await account(inbox("bilal"), "Bilal Ahmed", "Student, nothing done yet", { ...approved, approved_at: inDays(0) });
 await account(inbox("hamza"), "Hamza Ali", "Registered, hasn't paid");
 await account(inbox("sara"), "Sara Malik", "Registered, hasn't paid");
 await account(inbox("zain"), "Zain Raza", "Registered, hasn't paid");
 const maryam = await account(inbox("maryam"), "Maryam Siddiqui", "Paid, waiting for approval");
 const usman = await account(inbox("usman"), "Usman Tariq", "Paid, waiting for approval");
 const hira = await account(inbox("hira"), "Hira Shah", "Payment rejected");
-await account(inbox("omar"), "Omar Farooq", "Access expired", { status: "approved", access_expires_at: inDays(-3) });
+await account(inbox("omar"), "Omar Farooq", "Access expired", { status: "approved", approved_at: inDays(-183), access_expires_at: inDays(-3) });
 
 must(await db.from("settings").upsert([
   { key: "payment_accounts", value: [{ method: "JazzCash", title: "DEV - do not pay", number: "0300 0000000" }], is_public: true },

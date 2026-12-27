@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 
 import { requireAccount } from "@/lib/auth/account";
+import { orderUpdate } from "@/lib/books";
 import { mediaUrls } from "@/lib/media";
 import { programs } from "@/lib/programs";
 import { predict } from "@/lib/scoring";
@@ -10,7 +11,7 @@ import { defaultSettings, settingKeys } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type {
-  AccountStatus, Announcement, Attempt, AttemptAnswer, AuditEntry, Cutoff, Feedback, FlagStatus, ImportBatch, Notification, OptionKey,
+  AccountStatus, Announcement, Attempt, AttemptAnswer, AuditEntry, BookOrder, Cutoff, Feedback, FlagStatus, ImportBatch, Notification, OptionKey,
   Passage, Payment, PracticeQuestion, Profile, PublicQuestion, Question, QuestionFlag, ReferralCode, Settings, SubjectKey, Test, Topic,
 } from "@/lib/types";
 
@@ -357,6 +358,7 @@ export async function listNotifications(): Promise<Notification[]> {
   if (error) throw new Error(error.message);
   return data.map((n) => {
     const p = n.payload;
+    if (n.type === "book_order") return { id: n.id, type: n.type, ...orderUpdate(p), readAt: n.read_at, createdAt: n.created_at };
     const text = n.type === "rescored"
       ? { title: `${p.test} was re-scored`, body: `An answer key was corrected. Your attempt ${p.attempt} score changed from ${p.before} to ${p.after}.` }
       : n.type === "flag_resolved"
@@ -366,9 +368,35 @@ export async function listNotifications(): Promise<Notification[]> {
   });
 }
 
+const toOrder = (o: Row): BookOrder => ({
+  id: o.id, number: o.number, fullName: o.full_name, phone: o.phone, address: o.address, city: o.city, notes: o.notes, price: o.price, method: o.method,
+  transactionId: o.transaction_id, status: o.status, courier: o.courier, trackingNumber: o.tracking_number, message: o.message, history: o.history, createdAt: o.created_at,
+});
+/** Newest first. Null if they couldn't be loaded, so a problem with orders never takes the home page down. */
+export async function listMyOrders(): Promise<BookOrder[] | null> {
+  const { profile } = await requireAccount("app");
+  const { data, error } = await (await createClient()).from("book_orders").select("*").eq("user_id", profile.id).order("created_at", { ascending: false }).limit(50);
+  if (error) console.error("loading book orders failed:", error.message);
+  return error ? null : data.map(toOrder);
+}
+
 /* ======================= admin ======================= */
 export async function getAdminBadges() {
-  return rpc<{ payments: number; flags: number; feedback: number }>("admin_badges");
+  const [badges, orders] = await Promise.all([
+    rpc<{ payments: number; flags: number; feedback: number }>("admin_badges"),
+    (await createClient()).from("book_orders").select("id", { count: "exact", head: true }).eq("status", "placed"),
+  ]);
+  return { ...badges, orders: orders.count ?? 0 };
+}
+
+export async function listBookOrders(): Promise<(BookOrder & { email: string; sameScreenshot: boolean })[]> {
+  const db = await createClient();
+  const [rows, payments] = await Promise.all([
+    all((a, b) => db.from("book_orders").select("*, student:profiles!book_orders_user_id_fkey(email)").order("created_at", { ascending: false }).order("id").range(a, b)),
+    all((a, b) => db.from("payments").select("id, screenshot_hash").order("id").range(a, b)),
+  ]);
+  const seen = Map.groupBy([...rows, ...payments], (r: Row) => r.screenshot_hash as string);
+  return rows.map((o: Row) => ({ ...toOrder(o), email: o.student.email, sameScreenshot: seen.get(o.screenshot_hash)!.length > 1 }));
 }
 
 export async function getAdminStats(days: number | null = 30, round: number | null = null) {
@@ -607,6 +635,7 @@ function summary(e: Row): string {
     "student.extend": `Extended access for ${b.name}`,
     "student.program": `Changed the target program of ${b.name} to ${a.target_program}`,
     "student.payment_reminder": `Sent a payment reminder to ${a.name}`,
+    "book_order.update": `Updated order ${a.name}${a.status !== b.status ? ` to ${a.status}` : ""}`,
     "student.device": `Signed out a device of ${b.name}`,
     "admin.add": `Made ${a.email} an admin`,
     "admin.remove": `Removed ${a.email} as admin`,

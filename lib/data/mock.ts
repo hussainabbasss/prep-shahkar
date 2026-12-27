@@ -1,7 +1,7 @@
 /** Sample answers for mock mode and design work. The real ones are in live.ts; index.ts picks between them. */
 import { requireAccount } from "@/lib/auth/account";
 import { predict } from "@/lib/scoring";
-import type { Attempt, Cutoff, FlagStatus, Passage, PracticeQuestion, PublicQuestion, Question, SubjectKey, Test } from "@/lib/types";
+import type { Attempt, BookOrder, Cutoff, FlagStatus, Passage, PracticeQuestion, PublicQuestion, Question, SubjectKey, Test } from "@/lib/types";
 import * as db from "./sample";
 
 const clone = <T,>(v: T): T => structuredClone(v);
@@ -295,9 +295,22 @@ export async function listNotifications() {
   return clone(db.notifications);
 }
 
+const sampleOrder = (number: number, status: BookOrder["status"], hours: number): BookOrder => ({
+  id: `order-${number}`, number, fullName: "Ayesha Khan", phone: "0300 1234567", address: "House 12, Street 4, Gulshan-e-Iqbal", city: "Karachi", notes: "", price: 5000,
+  method: "JazzCash", transactionId: `BK${number}77`, status, courier: null, trackingNumber: null, message: null, history: [],
+  createdAt: new Date(Date.now() - hours * 3_600_000).toISOString(),
+});
+export async function listMyOrders(): Promise<BookOrder[] | null> {
+  return [];
+}
+export async function listBookOrders() {
+  return [sampleOrder(1003, "placed", 2), sampleOrder(1002, "confirmed", 20), sampleOrder(1001, "delivered", 90)].map((o) => ({ ...o, email: "ayesha@example.com", sameScreenshot: false }));
+}
+
 /* ======================= admin ======================= */
 export async function getAdminBadges() {
   return {
+    orders: 1,
     payments: db.payments.filter((p) => p.status === "pending").length,
     flags: new Set(db.flags.filter((f) => f.status === "open" || f.status === "under_review").map((f) => f.questionId)).size,
     feedback: db.feedback.filter((f) => f.status === "new").length,

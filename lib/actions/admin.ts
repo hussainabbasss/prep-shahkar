@@ -8,8 +8,9 @@ import { requireAccount } from "@/lib/auth/account";
 import { isMock } from "@/lib/auth/mock-flag";
 import { readImage } from "@/lib/auth/payment";
 import { getSettings, listPayments, listStudents } from "@/lib/data";
-import { emailIsOn, sendDecision, sendPasswordReset, sendPayReminders, type EmailResult } from "@/lib/email";
+import { emailIsOn, sendDecision, sendOrderUpdate, sendPasswordReset, sendPayReminders, type EmailResult } from "@/lib/email";
 import { mediaUrls } from "@/lib/media";
+import { orderStatuses } from "@/lib/books";
 import { programs } from "@/lib/programs";
 import { settingKeys } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -76,6 +77,39 @@ export async function reviewPayments(ids: string[], approve: boolean, reason?: s
     }
     if (!done.length) return no(problems[0]);
     return { ok: true, done, problems, email: !emailIsOn() ? "off" : emails.includes("failed") ? "failed" : "sent" };
+  });
+}
+
+/* ---------------- book orders ---------------- */
+export async function orderScreenshot(orderId: string): Promise<Result<{ url: string }>> {
+  await requireAccount("admin");
+  if (isMock) return { ok: true, url: "/sample/payment-screenshot.svg" };
+  if (!id.safeParse(orderId).success) return bad;
+  const { data, error } = await (await createClient()).from("book_orders").select("screenshot_path").eq("id", orderId).single();
+  if (error) return failed(error, "We couldn't load the screenshot.");
+  const url = (await mediaUrls([data.screenshot_path], "payment-proofs")).get(data.screenshot_path);
+  return url ? { ok: true, url } : no("We couldn't load the screenshot. Try again.");
+}
+
+const orderChange = z.object({
+  status: z.enum(orderStatuses), courier: z.string().trim().max(80, "That courier name is too long."),
+  trackingNumber: z.string().trim().max(80, "That tracking number is too long."), message: z.string().trim().max(500, "Keep the message under 500 characters."),
+});
+type Updated = { email: EmailResult; changed: boolean };
+/** Moves an order along. The student hears about it in the app and by email. */
+export async function updateOrder(orderId: string, change: z.input<typeof orderChange>): Promise<Result<Updated>> {
+  const p = orderChange.safeParse(change);
+  if (!p.success) return firstIssue(p.error);
+  if (p.data.status === "cancelled" && !p.data.message) return no("Write a reason so the student knows why it was cancelled.", "message");
+  return admin<Updated>({ email: "off", changed: true }, async (db) => {
+    if (!id.safeParse(orderId).success) return bad;
+    const { data: changed, error } = await db.rpc("update_book_order", { p_id: orderId, p_status: p.data.status, p_courier: p.data.courier, p_tracking: p.data.trackingNumber, p_message: p.data.message });
+    if (error?.code === "23505") return no("This order's transaction ID has been used on another order since it was cancelled.");
+    if (error) return failed(error);
+    if (!changed || !emailIsOn()) return { ok: true, changed, email: "off" };
+    const { data } = await db.from("book_orders").select("number, full_name, student:profiles!book_orders_user_id_fkey(email)").eq("id", orderId).single();
+    const to = (data?.student as unknown as { email: string } | undefined)?.email;
+    return { ok: true, changed, email: to ? await sendOrderUpdate(to, data!.full_name, { number: data!.number, status: p.data.status, courier: p.data.courier, tracking: p.data.trackingNumber, message: p.data.message }) : "failed" };
   });
 }
 
@@ -187,6 +221,8 @@ const day = z.iso.date("Enter a valid date.").nullable();
 const template = z.object({ subject: z.string().trim().min(3, "Emails need a subject.").max(150), body: z.string().trim().min(10, "Emails need a message.").max(4000) });
 const settingsSchema = z.object({
   price: whole("the price", 1, 1_000_000),
+  bookPack: z.object({ price: whole("the book price", 1, 1_000_000), fullPrice: whole("the full book price", 1, 1_000_000), open: z.boolean() })
+    .refine((b) => b.price <= b.fullPrice, "The book price can't be higher than its full price."),
   accessMonths: whole("the access period", 1, 36),
   maxDevices: whole("the number of devices", 1, 10),
   refundText: z.string().trim().min(5, "Write the refund policy.").max(500),

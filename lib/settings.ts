@@ -3,6 +3,7 @@ import type { Settings } from "@/lib/types";
 /** Used until an admin saves something else. */
 export const defaultSettings: Settings = {
   price: 1000,
+  bookPack: { price: 5000, fullPrice: 6500, open: true },
   accessMonths: 6,
   maxDevices: 2,
   refundText: "Refunds are not applicable once your payment has been approved.",
@@ -25,6 +26,7 @@ export const defaultSettings: Settings = {
 /** Database key for each setting. Public ones are readable by visitors (the landing page needs them). */
 export const settingKeys: { [K in keyof Settings]: { key: string; isPublic: boolean } } = {
   price: { key: "price", isPublic: true },
+  bookPack: { key: "book_pack", isPublic: true },
   accessMonths: { key: "access_months", isPublic: true },
   maxDevices: { key: "max_devices", isPublic: true },
   refundText: { key: "refund_text", isPublic: true },

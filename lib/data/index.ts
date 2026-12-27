@@ -25,6 +25,8 @@ export const {
   listMyFeedback,
   getProfilePage,
   listNotifications,
+  listMyOrders,
+  listBookOrders,
   getAdminBadges,
   getAdminStats,
   getSiteStats,

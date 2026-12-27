@@ -14,6 +14,7 @@ export default function PrivacyPage() {
       <h2>What we store</h2>
       <ul>
         <li>Your registration details: name, email, phone, city, school, target program.</li>
+        <li>If you order books: your delivery address and payment details.</li>
         <li>Your payment screenshot and transaction ID, to verify your payment.</li>
         <li>Your attempts, answers and time spent, to show your results and progress.</li>
         <li>Device names and IP addresses of your logged-in sessions, to enforce the 2-device limit.</li>

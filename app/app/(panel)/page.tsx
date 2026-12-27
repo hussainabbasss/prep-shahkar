@@ -1,7 +1,11 @@
 import { ArrowRight, CalendarDays, ClipboardList, Play, Target } from "lucide-react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "@/components/link";
 
+import { BookSpot } from "@/components/books/book-spot";
+import { BooksCard } from "@/components/books/books-card";
+import { OrderBadge } from "@/components/books/order-badge";
 import { TrendChart } from "@/components/charts";
 import { PredictorBadge } from "@/components/product/badges";
 import { EmptyState, InlineAlert } from "@/components/product/feedback";
@@ -10,19 +14,23 @@ import { StatCard } from "@/components/product/stat-card";
 import { ProgressBar } from "@/components/student/progress-bar";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
-import { getStudentDashboard } from "@/lib/data";
+import { BOOKS_COOKIE, isActive, offerBooks } from "@/lib/books";
+import { getSettings, getStudentDashboard, listMyOrders } from "@/lib/data";
 import { formatDate, formatMinutes } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Home" };
 
 export default async function DashboardPage() {
-  const d = await getStudentDashboard();
+  const [d, orders, settings] = await Promise.all([getStudentDashboard(), listMyOrders(), getSettings()]);
+  const order = orders?.find(isActive);
+  const closedBig = (await cookies()).get(BOOKS_COOKIE)?.value === d.profile.id;
   const firstName = d.profile.fullName.split(" ")[0];
   const unfinished = d.unfinished[0];
   const remaining = unfinished?.attempt.deadlineAt ? (new Date(unfinished.attempt.deadlineAt).getTime() - Date.now()) / 1000 : 0;
 
-  return (
-    <div className="flex flex-col gap-8">
+  const books = { pack: settings.bookPack, accounts: settings.paymentAccounts, profile: d.profile };
+  const prep = (
+    <>
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="flex flex-col gap-1">
           <p className="text-overline uppercase text-muted-foreground">Home</p>
@@ -103,6 +111,19 @@ export default async function DashboardPage() {
           )}
         </Card>
       </div>
+    </>
+  );
+
+  return (
+    <div className="flex flex-col gap-8">
+      {offerBooks(d.profile, settings.bookPack, orders) ? <BookSpot userId={d.profile.id} closed={closedBig} big={<BooksCard {...books} />} small={<BooksCard compact {...books} />}>{prep}</BookSpot> : prep}
+      {order && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border bg-card px-4 py-3 md:px-6">
+          <p className="mr-auto text-body-sm"><span className="font-semibold">Your book pack</span> <span className="tabular text-muted-foreground">Order #{order.number}</span></p>
+          <OrderBadge status={order.status} />
+          <Button asChild size="sm" variant="secondary"><Link href="/app/books">Track your books <ArrowRight /></Link></Button>
+        </div>
+      )}
 
       <section aria-labelledby="stats" className="flex flex-col gap-4">
         <h2 id="stats" className="sr-only">Quick stats</h2>

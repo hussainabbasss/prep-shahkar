@@ -1,5 +1,6 @@
 import "server-only";
 
+import { orderUpdate } from "@/lib/books";
 import { getSettings } from "@/lib/data";
 import { formatDate, formatMoney } from "@/lib/format";
 import { site } from "@/lib/site";
@@ -91,6 +92,11 @@ export const sendReceived = (to: string, name: string) => send({
 });
 
 /** Does nothing if there's no account with that address. */
+export const sendOrderUpdate = (to: string, name: string, order: Parameters<typeof orderUpdate>[0]) => {
+  const { title, body } = orderUpdate(order);
+  return send({ to, subject: title, body: `Hi ${firstName(name)},\n\n${body}`, button: { label: "Track your order", path: "/app/books" } });
+};
+
 export async function sendPasswordReset(to: string): Promise<EmailResult> {
   if (!emailIsOn()) return "off";
   const { data, error } = await createAdminClient().auth.admin.generateLink({ type: "recovery", email: to });

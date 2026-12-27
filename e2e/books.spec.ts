@@ -1,0 +1,192 @@
+import { expect, test, type Page } from "@playwright/test";
+import sharp from "sharp";
+
+import { approved, createAccount, db, inDays, must, password, signedIn } from "./accounts";
+import { noHorizontalScroll, watchErrors } from "./helpers";
+import { mailTo } from "./mail";
+import { addPayment, ids } from "./seed";
+
+const shots = process.env.SHOTS;
+const snap = async (page: Page, name: string) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
+const picture = () => sharp({ create: { width: 300, height: 500, channels: 3, background: { r: Math.floor(Math.random() * 255), g: 90, b: 120 } } }).png().toBuffer();
+const tx = () => `BK${Date.now()}${Math.floor(Math.random() * 1000)}`;
+
+async function logIn(page: Page, email: string) {
+  await page.goto("/login");
+  await page.getByLabel(/Email/).fill(email);
+  await page.getByLabel(/^Password/).fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL(/\/app$/);
+}
+/** Approved long enough ago to be offered books on the home page. */
+const settled = () => ({ ...approved(), approved_at: inDays(-2.01) });
+const order = (user: { id: string }, more: Record<string, unknown> = {}) => ({
+  user_id: user.id, full_name: "Order Person", phone: "0300 1234567", address: "House 1, Street 2, Clifton", city: "Karachi", price: 5000,
+  method: "JazzCash", transaction_id: tx(), screenshot_path: "x/none.webp", screenshot_hash: tx(), ...more,
+});
+
+test("buy the book pack, then follow it to delivery", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const watch = watchErrors(page);
+  const buyer = await createAccount("books", { ...settled(), full_name: "Book Buyer" });
+  await logIn(page, buyer.email);
+  const card = page.getByRole("region", { name: "The complete book pack" });
+  await expect(card).toContainText("Rs 5,000");
+  await expect(card).toContainText("Rs 6,500");
+  await expect(card).toContainText("Save Rs 1,500");
+  await page.waitForLoadState("networkidle");
+  const top = async (l: ReturnType<Page["locator"]>) => (await l.boundingBox())!.y;
+  const standing = page.getByText("Predicted standing");
+  expect(await top(card)).toBeLessThan(await top(page.getByRole("heading", { name: /Welcome back/ })));
+  await snap(page, "home-big");
+  await page.getByRole("button", { name: "Make the book pack card smaller" }).click();
+  await expect(page.getByRole("button", { name: "Make the book pack card smaller" })).toHaveCount(0);
+  await expect(card).toHaveCount(1);
+  expect(await top(card)).toBeGreaterThan(await top(standing));
+  await page.reload(); // stays closed
+  expect(await top(card)).toBeGreaterThan(await top(standing));
+  if (shots) await page.screenshot({ path: `${shots}/home.png`, fullPage: true });
+
+  await card.getByRole("button", { name: "Buy now" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Continue to payment" }).click();
+  await expect(dialog.getByText("Enter your full address: house, street and area.")).toBeVisible();
+  await expect(dialog.getByLabel(/Delivery address/)).toBeFocused();
+  await dialog.getByLabel(/Delivery address/).fill("House 12, Street 4, Gulshan-e-Iqbal");
+  await expect(dialog.getByText("Enter your full address: house, street and area.")).toHaveCount(0);
+  await snap(page, "step1");
+  await dialog.getByRole("button", { name: "Continue to payment" }).click();
+  await expect(dialog.getByRole("heading", { name: "Pay Rs 5,000" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Place order" }).click();
+  await expect(dialog.getByText("Upload a screenshot of your payment.")).toBeVisible();
+  const paid = tx();
+  await dialog.getByLabel(/Transaction ID/).fill(paid);
+  await dialog.locator('input[type="file"]').setInputFiles({ name: "paid.png", mimeType: "image/png", buffer: await picture() });
+  await dialog.getByRole("button", { name: "Back" }).click();
+  await expect(dialog.getByLabel(/Delivery address/)).toHaveValue("House 12, Street 4, Gulshan-e-Iqbal");
+  await dialog.getByRole("button", { name: "Continue to payment" }).click();
+  await snap(page, "step2");
+  await dialog.getByRole("button", { name: "Place order" }).click();
+  await page.waitForURL(/\/app\/books$/);
+  const { data: saved } = await db.from("book_orders").select("*").eq("user_id", buyer.id).single();
+  expect(saved).toMatchObject({ price: 5000, status: "placed", transaction_id: paid, method: "JazzCash" });
+  const mine = page.getByRole("article", { name: `Order #${saved!.number}` });
+  await expect(mine.getByText("Checking payment")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Buy now" })).toHaveCount(0);
+  expect(mailTo(buyer.email)[0].subject).toBe(`We got your book order #${saved!.number}`);
+
+  // The admin confirms it, sends it, and the student sees both.
+  const office = await browser.newContext({ storageState: "e2e/.auth/admin.json", viewport: { width: 1280, height: 800 } });
+  const admin = await office.newPage();
+  await admin.goto("/admin/orders");
+  const update = async (status: string, more?: () => Promise<void>) => {
+    await admin.getByRole("table").getByRole("button", { name: `#${saved!.number}` }).click();
+    const sheet = admin.getByRole("dialog");
+    await expect(sheet.getByRole("img", { name: /Payment screenshot/ })).toBeVisible();
+    await sheet.getByRole("combobox", { name: "Status" }).click();
+    await admin.getByRole("option", { name: status }).click();
+    await more?.();
+    await snap(admin, `admin-${status}`);
+    await sheet.getByRole("button", { name: /Save update|Cancel order/ }).click();
+  };
+  await update("Payment confirmed");
+  await expect(admin.getByText(`Order #${saved!.number}: Payment confirmed`)).toBeVisible();
+  await update("On the way", async () => { await admin.getByLabel("Courier").fill("TCS"); await admin.getByLabel("Tracking number").fill("TCS-778899"); });
+  await expect(admin.getByText(`Order #${saved!.number}: On the way`)).toBeVisible();
+  await snap(admin, "admin-list");
+
+  await page.goto("/app");
+  await expect(page.getByText(`Order #${saved!.number}`)).toBeVisible();
+  await expect(page.getByRole("region", { name: "The complete book pack" })).toHaveCount(0);
+  if (shots) await page.screenshot({ path: `${shots}/home-after.png`, fullPage: true });
+  await page.getByRole("link", { name: "Track your books" }).click();
+  await expect(mine.getByText("TCS-778899")).toBeVisible();
+  await expect(mine.getByText("On the way").first()).toBeVisible();
+  await snap(page, "track");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await noHorizontalScroll(page);
+  await snap(page, "track-phone");
+  const [shipped] = mailTo(buyer.email).filter((m) => /on the way/.test(m.subject));
+  expect(shipped.text).toContain("Tracking number: TCS-778899");
+  await office.close();
+  watch.expectNone();
+});
+
+test("cancelling needs a reason, and the student can order again", async ({ page, browser }) => {
+  const buyer = await createAccount("books-cancel", settled());
+  const o = must(await db.from("book_orders").insert(order(buyer)).select("id, number").single())!;
+  const office = await browser.newContext({ storageState: "e2e/.auth/admin.json", viewport: { width: 1280, height: 800 } });
+  const admin = await office.newPage();
+  await admin.goto("/admin/orders");
+  await admin.getByRole("table").getByRole("button", { name: `#${o.number}` }).click();
+  await admin.getByRole("combobox", { name: "Status" }).click();
+  await admin.getByRole("option", { name: "Cancelled" }).click();
+  await admin.getByRole("button", { name: "Cancel order" }).click();
+  await expect(admin.getByText("Write a reason so the student knows why it was cancelled.")).toBeVisible();
+  await admin.getByLabel(/Reason shown/).fill("We couldn't find this payment.");
+  await admin.getByRole("button", { name: "Cancel order" }).click();
+  await expect(admin.getByText(`Order #${o.number}: Cancelled`)).toBeVisible();
+  await office.close();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await logIn(page, buyer.email);
+  await expect(page.getByRole("button", { name: "Buy now" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await noHorizontalScroll(page);
+  await snap(page, "home-phone");
+  await page.goto("/app/books");
+  await expect(page.getByText("We couldn't find this payment.")).toBeVisible();
+});
+
+test("orders are private, and a payment works only once", async () => {
+  const a = await createAccount("books-a", approved()), b = await createAccount("books-b", approved());
+  const mine = must(await db.from("book_orders").insert(order(a)).select("id, transaction_id").single())!;
+  const other = await signedIn(b), owner = await signedIn(a);
+  expect((await other.from("book_orders").select("id")).data).toHaveLength(0);
+  expect((await owner.from("book_orders").select("id")).data).toHaveLength(1);
+  expect((await owner.from("book_orders").update({ status: "delivered" }).eq("id", mine.id)).error).not.toBeNull();
+  expect((await owner.from("book_orders").insert(order(a))).error).not.toBeNull();
+  expect((await owner.rpc("update_book_order", { p_id: mine.id, p_status: "delivered", p_courier: "", p_tracking: "", p_message: "" })).error?.message).toBe("NOT_ADMIN");
+  const pay = { user_id: b.id, method: "JazzCash", amount: 1000, screenshot_path: "x", screenshot_hash: "x" };
+  expect((await db.from("payments").insert({ ...pay, transaction_id: mine.transaction_id.toLowerCase() })).error?.code).toBe("23505");
+  expect((await db.from("book_orders").insert(order(b, { transaction_id: mine.transaction_id }))).error?.code).toBe("23505");
+  const p = await addPayment(b.id);
+  const { data } = await db.from("payments").select("transaction_id").eq("id", p).single();
+  expect((await db.from("book_orders").insert(order(b, { transaction_id: data!.transaction_id }))).error?.code).toBe("23505");
+});
+
+test("new students aren't offered books on the home page for two days, but can still order", async ({ page }) => {
+  const fresh = await createAccount("books-new", { ...approved(), approved_at: inDays(-1.9) });
+  await logIn(page, fresh.email);
+  await expect(page.getByRole("heading", { name: /Welcome back/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "The complete book pack" })).toHaveCount(0);
+  await page.goto("/app/books");
+  await expect(page.getByRole("button", { name: "Buy now" })).toBeEnabled();
+  must(await db.from("profiles").update({ approved_at: inDays(-2.01) }).eq("id", fresh.id));
+  await page.goto("/app");
+  await expect(page.getByRole("region", { name: "The complete book pack" })).toBeVisible();
+});
+
+test("a mock result says how to improve, with the books once they're offered", async ({ page }) => {
+  const person = await createAccount("books-mock", { ...approved(), approved_at: inDays(-1) });
+  const me = await signedIn(person);
+  const attempt = must(await me.rpc("start_attempt", { p_test_id: ids().mock })) as string;
+  const { questions } = must(await me.rpc("get_attempt", { p_attempt_id: attempt })) as { questions: { id: string }[] };
+  must(await me.rpc("save_answers", { p_attempt_id: attempt, p_answers: questions.slice(0, 6).map((q) => ({ question_id: q.id, selected: "A", marked: false, time_spent: 30 })) }));
+  must(await me.rpc("submit_attempt", { p_attempt_id: attempt }));
+  await logIn(page, person.email);
+  await page.goto(`/app/attempt/${attempt}/result`);
+  const box = page.getByRole("region", { name: /^You scored \d+\/360\. Here's how to improve it\.$/ });
+  await expect(box.getByRole("link", { name: "See solutions" })).toBeVisible();
+  await expect(box.getByRole("link", { name: "Start practising" })).toBeVisible();
+  await expect(box.getByRole("button", { name: "Buy now" })).toHaveCount(0);
+  must(await db.from("profiles").update({ approved_at: inDays(-3) }).eq("id", person.id));
+  await page.reload();
+  await box.getByRole("button", { name: "Buy now" }).click();
+  await expect(page.getByRole("dialog", { name: "Where should we send your books?" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  if (shots) await box.screenshot({ path: `${shots}/improve.png` });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await noHorizontalScroll(page);
+  if (shots) await box.screenshot({ path: `${shots}/improve-phone.png` });
+});

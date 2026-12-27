@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   BookOpenCheck,
   ChartLine,
   ClipboardList,
@@ -11,6 +12,7 @@ import {
   ListChecks,
   Megaphone,
   MessageSquare,
+  Package,
   ScrollText,
   Settings,
   Target,
@@ -21,7 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type AdminBadges = { payments: number; flags: number; feedback: number };
+export type AdminBadges = { payments: number; orders: number; flags: number; feedback: number };
 export type NavItem = { href: string; label: string; icon: LucideIcon; badge?: keyof AdminBadges };
 
 export const studentNav: { group: string; items: NavItem[] }[] = [
@@ -45,6 +47,7 @@ export const studentNav: { group: string; items: NavItem[] }[] = [
   {
     group: "Account",
     items: [
+      { href: "/app/books", label: "My books", icon: BookOpen },
       { href: "/app/feedback", label: "Feedback", icon: MessageSquare },
       { href: "/app/profile", label: "Profile", icon: User },
     ],
@@ -64,6 +67,7 @@ export const adminNav: { group: string; items: NavItem[] }[] = [
     group: "People",
     items: [
       { href: "/admin/payments", label: "Payments", icon: Wallet, badge: "payments" },
+      { href: "/admin/orders", label: "Book orders", icon: Package, badge: "orders" },
       { href: "/admin/students", label: "Students", icon: Users },
     ],
   },
