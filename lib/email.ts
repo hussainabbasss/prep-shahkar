@@ -29,16 +29,20 @@ export function renderEmail({ subject, body, button }: Omit<Mail, "to">) {
 <p style="font-size:13px;line-height:20px;color:#5A6778;margin:18px 0 0">Shahkar Prep · Not affiliated with IBA Karachi</p></td></tr></table></body></html>`;
 }
 
-async function send(mail: Mail): Promise<EmailResult> {
+const toMessage = (mail: Mail) => ({
+  from: process.env.EMAIL_FROM, to: mail.to, subject: mail.subject, html: renderEmail(mail),
+  text: mail.body + (mail.button ? `\n\n${mail.button.label}: ${siteUrl()}${mail.button.path}` : ""),
+});
+
+/** One email, or up to 100 different ones in a single request (all of them go out, or none). */
+async function send(mail: Mail | Mail[]): Promise<EmailResult> {
   if (!emailIsOn()) return "off";
+  const many = Array.isArray(mail);
   try {
-    const res = await fetch(`${process.env.RESEND_BASE_URL ?? "https://api.resend.com"}/emails`, {
+    const res = await fetch(`${process.env.RESEND_BASE_URL ?? "https://api.resend.com"}/emails${many ? "/batch" : ""}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from: process.env.EMAIL_FROM, to: mail.to, subject: mail.subject, html: renderEmail(mail),
-        text: mail.body + (mail.button ? `\n\n${mail.button.label}: ${siteUrl()}${mail.button.path}` : ""),
-      }),
+      body: JSON.stringify(many ? mail.map(toMessage) : toMessage(mail)),
       signal: AbortSignal.timeout(8000),
     });
     if (res.ok) return "sent";
@@ -63,10 +67,20 @@ export async function sendDecision(to: string, v: { name: string; approved: bool
   });
 }
 
+type Accounts = { method: string; title: string; number: string }[];
+const accountLines = (accounts: Accounts) => accounts.map((a) => `${a.method}: ${a.number} (${a.title})`).join("\n");
+
+/** A friendly nudge for students who registered but haven't paid. At most 100 at a time. */
+export const sendPayReminders = (people: { email: string; name: string }[], price: number, months: number, accounts: Accounts) => send(people.map((p) => ({
+  to: p.email, subject: "Your Shahkar Prep account is waiting for you",
+  body: `Hi ${firstName(p.name)},\n\nThank you for registering with Shahkar Prep. We're really glad you're here. Your account is ready, and there's just one step left before you can start practising.\n\nSend ${formatMoney(price)} to any of these accounts. It covers everything for ${months} months:\n\n${accountLines(accounts)}\n\nThen use the button below to upload a screenshot of your payment with the transaction ID. You may need to log in first. We'll check it and open your account, usually within a few hours.\n\nAlready paid? Just upload your screenshot and we'll take it from there.\n\nWe're rooting for you. All the best with your preparation!\n\nThe Shahkar Prep team`,
+  button: { label: "Upload your payment screenshot", path: "/pay" },
+})));
+
 /** Sent when someone registers, so they can pay later. */
-export const sendPayLink = (to: string, name: string, price: number, accounts: { method: string; title: string; number: string }[]) => send({
+export const sendPayLink = (to: string, name: string, price: number, accounts: Accounts) => send({
   to, subject: "Finish your registration: pay to unlock your account",
-  body: `Hi ${firstName(name)},\n\nYour Shahkar Prep account is ready. To unlock it, send ${formatMoney(price)} to any of these accounts:\n\n${accounts.map((a) => `${a.method}: ${a.number} (${a.title})`).join("\n")}\n\nThen use the button below to add your transaction ID and a screenshot of your payment. You may need to log in first. We check every payment by hand, usually within a few hours.`,
+  body: `Hi ${firstName(name)},\n\nYour Shahkar Prep account is ready. To unlock it, send ${formatMoney(price)} to any of these accounts:\n\n${accountLines(accounts)}\n\nThen use the button below to add your transaction ID and a screenshot of your payment. You may need to log in first. We check every payment by hand, usually within a few hours.`,
   button: { label: "Upload your payment screenshot", path: "/pay" },
 });
 

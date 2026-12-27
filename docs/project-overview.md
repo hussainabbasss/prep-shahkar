@@ -268,6 +268,7 @@ Filter all stats by date range and target round.
 ### 6.3 Students (`/admin/students`)
 - Search and filter by status, program, city, round, referral code, sign-up date
 - Student detail: profile, payment history, attempts and scores, flags and feedback submitted, last login
+- **Send reminder to all:** emails everyone who registered but hasn't paid, with the payment accounts and the `/pay` link; skips anyone reminded in the last 24 hours, and each reminder is in the audit log
 - Actions: suspend / unsuspend, extend access, reset password email, change target program, export student list (CSV)
 
 ### 6.4 Question bank (`/admin/questions`)

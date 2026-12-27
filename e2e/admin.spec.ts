@@ -49,6 +49,38 @@ test("approve and reject payments, with emails", async ({ page }) => {
   watch.expectNone();
 });
 
+test("remind everyone who hasn't paid, once a day", async ({ page }) => {
+  const watch = watchErrors(page);
+  const due = await createAccount("remind", { full_name: "Remind Person" });
+  const paid = await createAccount("reminded-paid"), active = await createAccount("reminded-active", approved());
+  await addPayment(paid.id);
+  await page.goto("/admin/students");
+  await page.getByRole("button", { name: "Send reminder to all" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/Remind \d+ students? to pay\?/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  expect(mailTo(due.email)).toHaveLength(0);
+  await page.getByRole("button", { name: "Send reminder to all" }).click();
+  await dialog.getByRole("button", { name: "Send reminder" }).click();
+  await expect(page.getByText(/^Reminder sent to \d+ students?$/)).toBeVisible();
+  const [mail] = mailTo(due.email);
+  expect(mail.subject).toBe("Your Shahkar Prep account is waiting for you");
+  expect(mail.text).toContain("Hi Remind,");
+  expect(mail.html).toMatch(/href="[^"]+\/pay"/);
+  expect(mailTo(paid.email)).toHaveLength(0);
+  expect(mailTo(active.email)).toHaveLength(0);
+  const late = await createAccount("remind-late");
+  await page.reload();
+  await page.getByRole("button", { name: "Send reminder to all" }).click();
+  await dialog.getByRole("button", { name: "Send reminder" }).click();
+  await expect(page.getByText(/skipped, already reminded in the last 24 hours/)).toBeVisible();
+  expect(mailTo(due.email)).toHaveLength(1);
+  expect(mailTo(late.email)).toHaveLength(1);
+  await page.goto("/admin/audit-log");
+  await expect(page.getByText("Sent a payment reminder to Remind Person").filter({ visible: true }).first()).toBeVisible();
+  watch.expectNone();
+});
+
 test("suspend, unsuspend, extend and change a student", async ({ page }) => {
   const a = await createAccount("actions", { ...approved(), full_name: "Action Person" });
   const read = async () => (await db.from("profiles").select("*").eq("id", a.id).single()).data!;

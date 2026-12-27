@@ -7,8 +7,8 @@ import { z } from "zod";
 import { requireAccount } from "@/lib/auth/account";
 import { isMock } from "@/lib/auth/mock-flag";
 import { readImage } from "@/lib/auth/payment";
-import { getSettings, listPayments } from "@/lib/data";
-import { emailIsOn, sendDecision, sendPasswordReset, type EmailResult } from "@/lib/email";
+import { getSettings, listPayments, listStudents } from "@/lib/data";
+import { emailIsOn, sendDecision, sendPasswordReset, sendPayReminders, type EmailResult } from "@/lib/email";
 import { mediaUrls } from "@/lib/media";
 import { programs } from "@/lib/programs";
 import { settingKeys } from "@/lib/settings";
@@ -104,6 +104,33 @@ export async function sendStudentReset(userId: string): Promise<Result> {
     if (emailIsOn()) return (await sendPasswordReset(data.email)) === "sent" ? { ok: true } : no("We couldn't send the email. Try again in a minute.");
     // Without our own email service, only the student's browser can start a reset (the link must open where it was asked for).
     return no("Email isn't set up yet. Ask the student to use “Forgot password” on the login page.");
+  });
+}
+
+/** Emails everyone who registered but hasn't paid. Anyone reminded in the last 24 hours is left out. */
+export async function remindUnpaid(): Promise<Result<{ sent: number; skipped: number; failed: number }>> {
+  return admin({ sent: 0, skipped: 0, failed: 0 }, async (db, me) => {
+    if (!emailIsOn()) return no("Email isn't set up yet, so nothing was sent.");
+    const [rows, { price, accessMonths, paymentAccounts }, recent] = await Promise.all([
+      listStudents(), getSettings(),
+      db.from("audit_log").select("entity_id").eq("action", "student.payment_reminder").gte("created_at", new Date(Date.now() - 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(1000),
+    ]);
+    if (recent.error) return failed(recent.error, "We couldn't check who was already reminded, so nothing was sent. Try again.");
+    if (!paymentAccounts.length) return no("Add a payment account in Settings first, so students know where to pay.");
+    const unpaid = rows.filter((r) => r.unpaid).map((r) => r.student);
+    if (!unpaid.length) return no("Everyone who registered has sent a payment.");
+    const reminded = new Set(recent.data.map((r) => r.entity_id));
+    const due = unpaid.filter((s) => !reminded.has(s.id));
+    let sent = 0;
+    for (let i = 0; i < due.length; i += 100) {
+      const group = due.slice(i, i + 100);
+      if ((await sendPayReminders(group.map((s) => ({ email: s.email, name: s.fullName })), price, accessMonths, paymentAccounts)) !== "sent") break;
+      sent += group.length;
+      const { error } = await db.from("audit_log").insert(group.map((s) => ({ actor_id: me, action: "student.payment_reminder", entity: "profile", entity_id: s.id, before: null, after: { name: s.fullName } })));
+      if (error) console.error("audit log failed: student.payment_reminder", error.message);
+    }
+    if (due.length && !sent) return no("We couldn't send the emails. Try again in a minute.");
+    return { ok: true, sent, skipped: unpaid.length - due.length, failed: due.length - sent };
   });
 }
 

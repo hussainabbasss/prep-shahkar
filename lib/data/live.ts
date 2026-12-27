@@ -606,6 +606,7 @@ function summary(e: Row): string {
     "student.unsuspend": `Unsuspended ${b.name}`,
     "student.extend": `Extended access for ${b.name}`,
     "student.program": `Changed the target program of ${b.name} to ${a.target_program}`,
+    "student.payment_reminder": `Sent a payment reminder to ${a.name}`,
     "student.device": `Signed out a device of ${b.name}`,
     "admin.add": `Made ${a.email} an admin`,
     "admin.remove": `Removed ${a.email} as admin`,
