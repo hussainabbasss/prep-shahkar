@@ -1,5 +1,5 @@
 [build]
-  command = "npm run build"
+  command = "node scripts/check-env.mjs && npm run build"
 
 [build.environment]
   # Supabase's address and publishable key are meant to be in the browser, so the secrets scan skips them.
