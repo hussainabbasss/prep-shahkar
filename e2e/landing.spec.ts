@@ -76,7 +76,7 @@ test("terms and privacy are final, and the terms follow the settings", async ({ 
   for (const path of ["/terms", "/privacy"]) {
     await page.goto(path);
     await expect(page.getByText(/draft for review|placeholder/i)).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "support@shahkar.store" }).first()).toHaveAttribute("href", "mailto:support@shahkar.store");
+    await expect(page.getByRole("link", { name: "support@prep.shahkar.store" }).first()).toHaveAttribute("href", "mailto:support@prep.shahkar.store");
     await noHorizontalScroll(page);
   }
   await page.goto("/terms");

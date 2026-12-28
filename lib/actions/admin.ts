@@ -13,6 +13,7 @@ import { mediaUrls } from "@/lib/media";
 import { orderStatuses } from "@/lib/books";
 import { programs } from "@/lib/programs";
 import { settingKeys } from "@/lib/settings";
+import { attachmentUrl, sendReply } from "@/lib/support-mail";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { Announcement, Cutoff, FeedbackStatus, QuestionStatus, Settings, Topic } from "@/lib/types";
@@ -372,6 +373,57 @@ export async function rescoreQuestion(questionId: string): Promise<Result<{ atte
 export async function answerFeedback(feedbackId: string, status: FeedbackStatus, reply: string | null): Promise<Result> {
   if (reply !== null && (!reply.trim() || reply.length > 4000)) return no("Write a reply of up to 4,000 characters.");
   return admin({}, (db) => rpc(db, "answer_feedback", { p_id: feedbackId, p_status: status, p_reply: reply?.trim() ?? null }));
+}
+
+/* ---------------- mail ---------------- */
+const contact = z.string().max(320).regex(/^[^\s@<>,;]+@[^\s@<>,;]+$/);
+export async function markMailRead(email: string): Promise<Result> {
+  return admin({}, async () => {
+    if (!contact.safeParse(email).success) return bad;
+    const { error } = await createAdminClient().from("support_mail").update({ read_at: new Date().toISOString() }).eq("contact_email", email).eq("direction", "in").is("read_at", null);
+    return error ? failed(error) : { ok: true };
+  });
+}
+/** Only answers people who wrote to us, so this can't be used to email just anyone. */
+export async function replyToMail(email: string, body: string): Promise<Result<{ saved: boolean }>> {
+  const text = body.trim();
+  if (!text || text.length > 10_000) return no("Write a reply of up to 10,000 characters.");
+  return admin<{ saved: boolean }>({ saved: true }, async (db, me) => {
+    if (!contact.safeParse(email).success) return bad;
+    if (!emailIsOn()) return no("Email isn't set up yet, so nothing was sent.");
+    const { data, error } = await db.from("support_mail").select("subject, message_id, contact_name").eq("contact_email", email).eq("direction", "in").order("created_at", { ascending: false }).limit(10);
+    if (error) return failed(error);
+    if (!data.length) return bad;
+    const subject = (/^re:/i.test(data[0].subject) ? data[0].subject : `Re: ${data[0].subject || "Your message to Shahkar Prep"}`).replace(/\s+/g, " ").slice(0, 500);
+    let resendId: string;
+    try {
+      resendId = await sendReply(email, subject, text, data.flatMap((m) => (/^<[^<>\s]+>$/.test(m.message_id ?? "") ? [m.message_id as string] : [])).reverse());
+    } catch (e) {
+      console.error("reply not sent:", e);
+      return no("We couldn't send your reply. Try again in a minute.");
+    }
+    const writer = createAdminClient();
+    const [saved] = await Promise.all([
+      writer.from("support_mail").insert({ resend_id: resendId, direction: "out", contact_email: email, contact_name: data[0].contact_name, subject, body: text, sent_by: me }),
+      writer.from("support_mail").update({ read_at: new Date().toISOString() }).eq("contact_email", email).eq("direction", "in").is("read_at", null),
+      log(db, me, "mail.reply", "support_mail", resendId, null, { to: email, subject }),
+    ]);
+    if (saved.error) console.error("reply sent but not saved:", saved.error.message);
+    return { ok: true, saved: !saved.error };
+  });
+}
+export async function mailAttachment(mailId: string, attachmentId: string): Promise<Result<{ url: string }>> {
+  await requireAccount("admin");
+  if (isMock || !id.safeParse(mailId).success) return bad;
+  const { data, error } = await (await createClient()).from("support_mail").select("resend_id, attachments").eq("id", mailId).single();
+  if (error) return failed(error, "We couldn't open that file.");
+  if (!data.attachments.some((a: { id: string }) => a.id === attachmentId)) return bad;
+  try {
+    return { ok: true, url: await attachmentUrl(data.resend_id, attachmentId) };
+  } catch (e) {
+    console.error("attachment not opened:", e);
+    return no("We couldn't open that file. Attachments are only kept for 30 days.");
+  }
 }
 
 /* ---------------- questions ---------------- */

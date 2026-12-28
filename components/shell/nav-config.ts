@@ -10,6 +10,7 @@ import {
   Layers,
   LayoutDashboard,
   ListChecks,
+  Mail,
   Megaphone,
   MessageSquare,
   Package,
@@ -23,7 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type AdminBadges = { payments: number; orders: number; flags: number; feedback: number };
+export type AdminBadges = { payments: number; orders: number; mail: number; flags: number; feedback: number };
 export type NavItem = { href: string; label: string; icon: LucideIcon; badge?: keyof AdminBadges };
 
 export const studentNav: { group: string; items: NavItem[] }[] = [
@@ -69,6 +70,7 @@ export const adminNav: { group: string; items: NavItem[] }[] = [
       { href: "/admin/payments", label: "Payments", icon: Wallet, badge: "payments" },
       { href: "/admin/orders", label: "Book orders", icon: Package, badge: "orders" },
       { href: "/admin/students", label: "Students", icon: Users },
+      { href: "/admin/mail", label: "Mail", icon: Mail, badge: "mail" },
     ],
   },
   {

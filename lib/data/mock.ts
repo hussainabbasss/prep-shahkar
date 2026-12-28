@@ -1,7 +1,7 @@
 /** Sample answers for mock mode and design work. The real ones are in live.ts; index.ts picks between them. */
 import { requireAccount } from "@/lib/auth/account";
 import { predict } from "@/lib/scoring";
-import type { Attempt, BookOrder, Cutoff, FlagStatus, Passage, PracticeQuestion, PublicQuestion, Question, SubjectKey, Test } from "@/lib/types";
+import type { Attempt, BookOrder, Cutoff, FlagStatus, MailThread, Passage, PracticeQuestion, PublicQuestion, Question, SubjectKey, Test } from "@/lib/types";
 import * as db from "./sample";
 
 const clone = <T,>(v: T): T => structuredClone(v);
@@ -311,6 +311,7 @@ export async function listBookOrders() {
 export async function getAdminBadges() {
   return {
     orders: 1,
+    mail: 1,
     payments: db.payments.filter((p) => p.status === "pending").length,
     flags: new Set(db.flags.filter((f) => f.status === "open" || f.status === "under_review").map((f) => f.questionId)).size,
     feedback: db.feedback.filter((f) => f.status === "new").length,
@@ -469,6 +470,18 @@ export async function listFlagsAdmin() {
       };
     }),
   );
+}
+export const MAIL_LIMIT = 500;
+export async function listMail(): Promise<MailThread[]> {
+  const at = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  const base = { verified: true, attachments: [], sentBy: null };
+  return [
+    { email: "sana@example.com", name: "Sana Malik", student: null, messages: [{ ...base, id: "m1", direction: "in", subject: "Payment not approved yet", body: "Hi, I paid last night but my account is still locked. Can you check?", read: false, createdAt: at(2) }] },
+    { email: "bilal@example.com", name: "Bilal Ahmed", student: null, messages: [
+      { ...base, id: "m2", direction: "in", subject: "Book delivery", body: "Do you deliver to Hyderabad?", read: true, createdAt: at(30) },
+      { ...base, id: "m3", direction: "out", subject: "Re: Book delivery", body: "Yes, we do. Delivery is included in the price.", sentBy: "Admin", read: true, createdAt: at(28) },
+    ] },
+  ];
 }
 export async function listFeedbackAdmin() {
   return clone(db.feedback.map((f) => ({ feedback: f, student: db.students.find((s) => s.id === f.userId)! })));

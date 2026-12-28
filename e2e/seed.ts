@@ -18,7 +18,7 @@ function wipe() {
   execFileSync("docker", ["exec", "supabase_db_shahkar-prep", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-qc",
     `truncate public.attempts, public.attempt_answers, public.question_flags, public.feedback, public.rate_limits, public.payments, public.user_sessions,
        public.passages, public.import_batches, public.test_questions, public.cutoffs, public.announcements, public.question_versions, public.audit_log,
-       public.notifications, public.tests, public.questions, public.referral_codes, public.profiles cascade;
+       public.notifications, public.support_mail, public.tests, public.questions, public.referral_codes, public.profiles cascade;
      delete from auth.users;
      delete from public.topics where slug not in (select slug from public.topics order by "order" limit 25);
      delete from public.settings where key not in ('access_months', 'max_devices', 'refund_text', 'price', 'predictor_band');`]);

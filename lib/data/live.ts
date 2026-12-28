@@ -11,7 +11,7 @@ import { defaultSettings, settingKeys } from "@/lib/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type {
-  AccountStatus, Announcement, Attempt, AttemptAnswer, AuditEntry, BookOrder, Cutoff, Feedback, FlagStatus, ImportBatch, Notification, OptionKey,
+  AccountStatus, Announcement, Attempt, AttemptAnswer, AuditEntry, BookOrder, Cutoff, Feedback, FlagStatus, ImportBatch, MailThread, Notification, OptionKey,
   Passage, Payment, PracticeQuestion, Profile, PublicQuestion, Question, QuestionFlag, ReferralCode, Settings, SubjectKey, Test, Topic,
 } from "@/lib/types";
 
@@ -382,11 +382,31 @@ export async function listMyOrders(): Promise<BookOrder[] | null> {
 
 /* ======================= admin ======================= */
 export async function getAdminBadges() {
-  const [badges, orders] = await Promise.all([
+  const [badges, orders, mail] = await Promise.all([
     rpc<{ payments: number; flags: number; feedback: number }>("admin_badges"),
     (await createClient()).from("book_orders").select("id", { count: "exact", head: true }).eq("status", "placed"),
+    (await createClient()).from("support_mail").select("id", { count: "exact", head: true }).eq("direction", "in").is("read_at", null),
   ]);
-  return { ...badges, orders: orders.count ?? 0 };
+  return { ...badges, orders: orders.count ?? 0, mail: mail.count ?? 0 };
+}
+
+export const MAIL_LIMIT = 500;
+/** The latest emails, grouped by who we're talking to, newest conversation first. */
+export async function listMail(): Promise<MailThread[]> {
+  const db = await createClient();
+  const [mail, people] = await Promise.all([
+    db.from("support_mail").select("*, admin:profiles(full_name)").order("created_at", { ascending: false }).limit(MAIL_LIMIT),
+    all((a, b) => db.from("profiles").select("id, full_name, email").eq("role", "student").order("id").range(a, b)),
+  ]);
+  if (mail.error) throw new Error(mail.error.message);
+  const students = new Map(people.map((p) => [p.email.toLowerCase() as string, { id: p.id as string, name: p.full_name as string }]));
+  return [...Map.groupBy(mail.data as Row[], (m) => m.contact_email as string)].map(([email, rows]) => ({
+    email, name: rows.find((m) => m.contact_name)?.contact_name || students.get(email)?.name || email, student: students.get(email) ?? null,
+    messages: rows.toReversed().map((m) => ({
+      id: m.id, direction: m.direction, subject: m.subject, body: m.body, verified: m.verified, attachments: m.attachments,
+      sentBy: m.admin?.full_name ?? null, read: m.direction === "out" || !!m.read_at, createdAt: m.created_at,
+    })),
+  }));
 }
 
 export async function listBookOrders(): Promise<(BookOrder & { email: string; sameScreenshot: boolean })[]> {
@@ -645,6 +665,7 @@ function summary(e: Row): string {
     "student.program": `Changed the target program of ${b.name} to ${a.target_program}`,
     "student.payment_reminder": `Sent a payment reminder to ${a.name}`,
     "book_order.update": `Updated order ${a.name}${a.status !== b.status ? ` to ${a.status}` : ""}`,
+    "mail.reply": `Replied to an email from ${a.to}`,
     "student.device": `Signed out a device of ${b.name}`,
     "admin.add": `Made ${a.email} an admin`,
     "admin.remove": `Removed ${a.email} as admin`,

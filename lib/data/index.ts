@@ -27,6 +27,8 @@ export const {
   listNotifications,
   listMyOrders,
   listBookOrders,
+  listMail,
+  MAIL_LIMIT,
   getAdminBadges,
   getAdminStats,
   getSiteStats,

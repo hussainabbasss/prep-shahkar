@@ -15,7 +15,7 @@ export default function PrivacyPage() {
         <li><strong>Your payments:</strong> the method, amount, transaction ID and screenshot, so we can check that your payment arrived. A screenshot may show your account name or number, so you can cover anything we don&apos;t need.</li>
         <li><strong>Book orders:</strong> the name, phone number, delivery address and courier note you give us, to deliver your books.</li>
         <li><strong>Your practice:</strong> your tests, answers, scores and time spent, to show your results and progress. We also use answers from all students to find questions that need fixing.</li>
-        <li><strong>Your messages:</strong> feedback and question reports you send, with any screenshot you attach.</li>
+        <li><strong>Your messages:</strong> feedback, question reports and emails you send us, with anything you attach, so we can reply.</li>
         <li><strong>Your logins:</strong> the device type, IP address and time, to enforce the device limit and protect your account.</li>
         <li><strong>Visits to our public pages:</strong> which pages are opened, using a random ID. If you register, we link those visits to your account, to see how many visitors become students.</li>
       </ul>
@@ -34,7 +34,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Supabase</strong> stores our database, logins and uploaded images.</li>
         <li><strong>Netlify</strong> hosts the website.</li>
-        <li><strong>Resend</strong> sends our emails.</li>
+        <li><strong>Resend</strong> sends our emails and receives the ones you send us.</li>
         <li><strong>The courier</strong> delivering your books gets your name, phone number and address.</li>
       </ul>
       <p>Their servers may be outside Pakistan. We may also share information if the law requires it.</p>

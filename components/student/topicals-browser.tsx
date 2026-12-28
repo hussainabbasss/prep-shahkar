@@ -84,7 +84,7 @@ export function TopicalsBrowser({ rows }: { rows: Row[] }) {
                               {r.accuracy !== null && <> · <span className="font-semibold text-foreground">{r.accuracy}%</span> correct</>}
                             </span>
                             <span className="flex items-center gap-1">
-                              <Clock className="size-3.5" aria-hidden />
+                              <Clock suppressHydrationWarning className="size-3.5" aria-hidden />
                               {r.lastPractised ? timeAgo(r.lastPractised) : "Not started"}
                             </span>
                           </div>

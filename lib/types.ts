@@ -213,6 +213,26 @@ export interface Feedback {
   createdAt: string;
 }
 
+/** One email in the support inbox, or an admin's reply to one. */
+export interface SupportMail {
+  id: string;
+  direction: "in" | "out";
+  subject: string;
+  body: string;
+  verified: boolean;
+  attachments: { id: string; name: string; size: number | null }[];
+  sentBy: string | null;
+  read: boolean;
+  createdAt: string;
+}
+/** Everything exchanged with one address. Messages are oldest first. */
+export interface MailThread {
+  email: string;
+  name: string;
+  student: { id: string; name: string } | null;
+  messages: SupportMail[];
+}
+
 export interface Cutoff {
   id: string;
   program: string;

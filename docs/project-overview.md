@@ -115,6 +115,7 @@ Login is blocked in middleware for every status except `approved`.
 | `/admin/topics` | Subjects and topics |
 | `/admin/cutoffs` | Past IBA cut-offs (for the predictor) |
 | `/admin/flags` | Flagged-question review queue |
+| `/admin/mail` | Emails sent to the support address, with replies |
 | `/admin/feedback` | Feedback inbox |
 | `/admin/announcements` | Banners shown on student dashboards |
 | `/admin/settings` | Price, payment accounts, access period, email templates, timing defaults |
@@ -316,6 +317,8 @@ Manage subjects → areas → topics (names, order, descriptions). Topics drive 
 
 ### 6.11 Feedback inbox (`/admin/feedback`)
 Filter by category and status (new / in progress / resolved), reply to the student, attach screenshot view.
+
+**Mail (`/admin/mail`)**: emails sent to the support address, grouped by sender. Resend receives them and the server copies them into `support_mail` whenever an admin uses the panel. Shown as plain text only. Admins reply from the support address, in the same thread. Attachments stay at Resend for 30 days. The live site reads `support@prep.shahkar.store`; dev and local copies read `dev-support@prep.shahkar.store`.
 
 ### 6.12 Announcements (`/admin/announcements`)
 Banner text, type (info / warning), active from–to dates. Shown on the student dashboard.

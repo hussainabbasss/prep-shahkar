@@ -5,7 +5,7 @@ import { stateFor } from "./helpers";
 import { at } from "./seed";
 
 /** WCAG 2.x A/AA scan (styling.md R7). Mockups are inert, decorative and labelled as one image, so they are excluded. */
-const pages = ["/", "/register", "/login", "/pending", "/pay", "/app", "/app/books", "/admin/orders", "/app/attempt/:open", "/app/attempt/:second/result", "/app/attempt/:second/review?filter=wrong", "/app/topicals", "/app/profile", "/admin", "/admin/payments", "/admin/questions", "/admin/questions/:question", "/admin/settings", "/admin/questions/import"];
+const pages = ["/", "/register", "/login", "/pending", "/pay", "/app", "/app/books", "/admin/orders", "/admin/mail", "/app/attempt/:open", "/app/attempt/:second/result", "/app/attempt/:second/review?filter=wrong", "/app/topicals", "/app/profile", "/admin", "/admin/payments", "/admin/questions", "/admin/questions/:question", "/admin/settings", "/admin/questions/import"];
 
 for (const theme of ["light", "dark"] as const) {
   for (const path of pages) {
