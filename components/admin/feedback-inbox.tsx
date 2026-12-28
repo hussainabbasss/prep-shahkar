@@ -4,6 +4,7 @@ import { ImageIcon, Inbox, Send } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { TimeAgo } from "@/components/product/time-ago";
 import { EmptyState } from "@/components/product/feedback";
 import { Field } from "@/components/product/field";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +13,7 @@ import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { answerFeedback } from "@/lib/actions/admin";
-import { formatDateTime, timeAgo } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { useAction, useSynced } from "@/lib/hooks/use-action";
 import type { Feedback, FeedbackStatus, Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -61,7 +62,7 @@ export function FeedbackInbox({ rows: initial }: { rows: Row[] }) {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className={cn("text-body-sm", f.status === "new" ? "font-bold" : "font-semibold")}>{s.fullName}</span>
-                    <span className="text-caption text-muted-foreground">{timeAgo(f.createdAt)}</span>
+                    <span className="text-caption text-muted-foreground"><TimeAgo iso={f.createdAt} /></span>
                   </div>
                   <p className="line-clamp-1 text-body-sm text-muted-foreground">{f.message}</p>
                   <div className="flex items-center gap-2">

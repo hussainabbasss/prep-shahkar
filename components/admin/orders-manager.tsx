@@ -4,6 +4,7 @@ import { Copy, PackageOpen, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { TimeAgo } from "@/components/product/time-ago";
 import { OrderBadge } from "@/components/books/order-badge";
 import { EmptyState, InlineAlert } from "@/components/product/feedback";
 import { Field } from "@/components/product/field";
@@ -15,7 +16,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Textarea } from "@/components/ui/textarea";
 import { orderScreenshot, updateOrder } from "@/lib/actions/admin";
 import { orderStatuses } from "@/lib/books";
-import { formatDateTime, formatMoney, timeAgo } from "@/lib/format";
+import { formatDateTime, formatMoney } from "@/lib/format";
 import { useAction, useSynced } from "@/lib/hooks/use-action";
 import type { BookOrder, OrderStatus } from "@/lib/types";
 import { AdminTable, KV, MobileCard, MobileList, THead, Td, Th, Tr } from "./table";
@@ -66,7 +67,7 @@ export function OrdersManager({ orders }: { orders: Row[] }) {
                   <Td>{o.city}</Td>
                   <Td numeric>{formatMoney(o.price)}</Td>
                   <Td className="tabular">{o.trackingNumber ?? <span className="text-muted-foreground">—</span>}</Td>
-                  <Td className="whitespace-nowrap text-muted-foreground">{timeAgo(o.createdAt)}</Td>
+                  <Td className="whitespace-nowrap text-muted-foreground"><TimeAgo iso={o.createdAt} /></Td>
                   <Td><span className="flex flex-wrap gap-2"><OrderBadge status={o.status} />{o.sameScreenshot && o.status === "placed" && <Badge tone="warning"><TriangleAlert aria-hidden /> Same screenshot</Badge>}</span></Td>
                 </Tr>
               ))}
@@ -76,7 +77,7 @@ export function OrdersManager({ orders }: { orders: Row[] }) {
             {visible.map((o) => (
               <MobileCard key={o.id}>
                 <div className="flex items-start justify-between gap-3">
-                  <div><p className="tabular font-semibold">#{o.number} {o.fullName}</p><p className="text-caption text-muted-foreground">{o.city} · {timeAgo(o.createdAt)}</p></div>
+                  <div><p className="tabular font-semibold">#{o.number} {o.fullName}</p><p className="text-caption text-muted-foreground">{o.city} · <TimeAgo iso={o.createdAt} /></p></div>
                   <p className="tabular font-bold">{formatMoney(o.price)}</p>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2"><OrderBadge status={o.status} /><Button variant="secondary" size="sm" onClick={() => setOpenId(o.id)}>Update<span className="sr-only"> order #{o.number}</span></Button></div>

@@ -1,13 +1,14 @@
 "use client";
 
 import { Download, Users } from "lucide-react";
+import { TimeAgo } from "@/components/product/time-ago";
 import Link from "@/components/link";
 import { useMemo, useState } from "react";
 
 import { StatusBadge } from "@/components/product/badges";
 import { EmptyState } from "@/components/product/feedback";
 import { Button } from "@/components/ui/button";
-import { formatShortDate, timeAgo } from "@/lib/format";
+import { formatShortDate } from "@/lib/format";
 import type { Profile } from "@/lib/types";
 import { AdminTable, MobileCard, MobileList, THead, Td, Th, Tr } from "./table";
 import { FilterSelect, SearchInput, Toolbar } from "./toolbar";
@@ -114,7 +115,7 @@ export function StudentsTable({ rows, programs }: { rows: Row[]; programs: strin
                   <Td>{s.referralCode ?? <span className="text-muted-foreground">—</span>}</Td>
                   <Td numeric>{attempts}</Td>
                   <Td className="whitespace-nowrap">{formatShortDate(s.createdAt)}</Td>
-                  <Td className="whitespace-nowrap text-muted-foreground">{s.lastLoginAt ? timeAgo(s.lastLoginAt) : "Never"}</Td>
+                  <Td className="whitespace-nowrap text-muted-foreground">{s.lastLoginAt ? <TimeAgo iso={s.lastLoginAt} /> : "Never"}</Td>
                 </Tr>
               ))}
             </tbody>

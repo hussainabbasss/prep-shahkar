@@ -1,6 +1,7 @@
 "use client";
 
 import { CircleCheck, EyeOff, Flag, MessageSquareReply, Pencil, RefreshCw } from "lucide-react";
+import { TimeAgo } from "@/components/product/time-ago";
 import Link from "@/components/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -24,7 +25,6 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { rescoreQuestion, resolveFlags, unpublishFlagged } from "@/lib/actions/admin";
-import { timeAgo } from "@/lib/format";
 import { useAction, useSynced } from "@/lib/hooks/use-action";
 import type { FlagStatus, OptionKey, Question, QuestionFlag } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -120,7 +120,7 @@ export function FlagsQueue({ groups: initial }: { groups: Group[] }) {
                           <li key={f.id} className="flex flex-col gap-1 px-3 py-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <p className="text-body-sm font-semibold">{reasonLabel[f.reason]}</p>
-                              <p className="text-caption text-muted-foreground">{f.student} · {timeAgo(f.createdAt)}</p>
+                              <p className="text-caption text-muted-foreground">{f.student} · <TimeAgo iso={f.createdAt} /></p>
                             </div>
                             {f.comment && <p className="text-body-sm">“{f.comment}”</p>}
                             {f.suggestedOption && <p className="text-caption text-muted-foreground">Suggests option <span className="font-bold text-foreground">{f.suggestedOption}</span></p>}

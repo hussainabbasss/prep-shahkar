@@ -4,6 +4,7 @@ import { CircleCheck, CircleX, Copy, TriangleAlert, ZoomIn, ZoomOut } from "luci
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { TimeAgo } from "@/components/product/time-ago";
 import { StatusBadge } from "@/components/product/badges";
 import { EmptyState, InlineAlert } from "@/components/product/feedback";
 import { Field } from "@/components/product/field";
@@ -22,7 +23,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { paymentScreenshot, reviewPayments } from "@/lib/actions/admin";
-import { formatDate, formatDateTime, formatMoney, timeAgo } from "@/lib/format";
+import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { useAction, useSynced } from "@/lib/hooks/use-action";
 import type { Payment, PaymentStatus, Profile } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -164,7 +165,7 @@ export function PaymentsQueue({ rows: initial, price, months, emailOn }: { rows:
                   <Td className="font-mono text-caption">{p.transactionId}</Td>
                   <Td numeric className={cn(p.amount < price && "font-bold text-danger")}>{formatMoney(p.amount)}</Td>
                   <Td className="hidden 2xl:table-cell">{s.referralCode ?? <span className="text-muted-foreground">—</span>}</Td>
-                  <Td className="whitespace-nowrap text-muted-foreground">{timeAgo(p.createdAt)}</Td>
+                  <Td className="whitespace-nowrap text-muted-foreground"><TimeAgo iso={p.createdAt} /></Td>
                   <Td>
                     {tab === "pending" ? (
                       p.duplicateWarning || p.amount < price ? (
@@ -193,7 +194,7 @@ export function PaymentsQueue({ rows: initial, price, months, emailOn }: { rows:
                   <p className="tabular font-bold">{formatMoney(p.amount)}</p>
                 </div>
                 <p className="text-body-sm text-muted-foreground">
-                  {p.method} · <span className="font-mono">{p.transactionId}</span> · {timeAgo(p.createdAt)}
+                  {p.method} · <span className="font-mono">{p.transactionId}</span> · <TimeAgo iso={p.createdAt} />
                 </p>
                 {p.duplicateWarning && (
                   <Badge tone="warning" size="sm" className="self-start"><TriangleAlert aria-hidden /> Possible duplicate</Badge>

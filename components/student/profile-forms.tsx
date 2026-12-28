@@ -6,6 +6,7 @@ import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { TimeAgo } from "@/components/product/time-ago";
 import { Field } from "@/components/product/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { signOutDevice, updateDetails } from "@/lib/auth/actions";
-import { timeAgo } from "@/lib/format";
 import type { Profile, UserSession } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { isMock } from "@/lib/auth/mock-flag";
@@ -203,7 +203,7 @@ export function DevicesList({ sessions, maxDevices }: { sessions: UserSession[];
                     {s.current && <Badge tone="success" size="sm">This device</Badge>}
                   </p>
                   <p className="tabular text-caption text-muted-foreground" suppressHydrationWarning>
-                    {s.current ? "Active now" : `Last active ${timeAgo(s.lastSeenAt, new Date())}`} · IP {s.ip}
+                    {s.current ? "Active now" : <>Last active <TimeAgo iso={s.lastSeenAt} /></>} · IP {s.ip}
                   </p>
                 </div>
               </div>

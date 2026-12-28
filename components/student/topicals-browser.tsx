@@ -1,12 +1,12 @@
 "use client";
 
 import { Clock, Layers } from "lucide-react";
+import { TimeAgo } from "@/components/product/time-ago";
 import Link from "@/components/link";
 import { useState } from "react";
 
 import { EmptyState } from "@/components/product/feedback";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { timeAgo } from "@/lib/format";
 import type { SubjectKey, Topic } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ProgressBar } from "./progress-bar";
@@ -84,8 +84,8 @@ export function TopicalsBrowser({ rows }: { rows: Row[] }) {
                               {r.accuracy !== null && <> · <span className="font-semibold text-foreground">{r.accuracy}%</span> correct</>}
                             </span>
                             <span className="flex items-center gap-1">
-                              <Clock suppressHydrationWarning className="size-3.5" aria-hidden />
-                              {r.lastPractised ? timeAgo(r.lastPractised) : "Not started"}
+                              <Clock className="size-3.5" aria-hidden />
+                              {r.lastPractised ? <TimeAgo iso={r.lastPractised} /> : "Not started"}
                             </span>
                           </div>
                         </Link>

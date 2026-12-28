@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { TimeAgo } from "@/components/product/time-ago";
 import { EmptyState, InlineAlert } from "@/components/product/feedback";
 import { Field } from "@/components/product/field";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { mailAttachment, markMailRead, replyToMail } from "@/lib/actions/admin";
-import { formatDateTime, timeAgo } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { useAction, useSynced } from "@/lib/hooks/use-action";
 import type { MailThread, SupportMail } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -82,7 +83,7 @@ export function MailInbox({ threads }: { threads: MailThread[] }) {
                   >
                     <span className="flex items-center justify-between gap-2">
                       <span className={cn("truncate text-body-sm", unread(t) ? "font-bold" : "font-semibold")}>{t.name}</span>
-                      <span suppressHydrationWarning className="shrink-0 text-caption text-muted-foreground">{timeAgo(last.createdAt)}</span>
+                      <span className="shrink-0 text-caption text-muted-foreground"><TimeAgo iso={last.createdAt} /></span>
                     </span>
                     <span className={cn("truncate text-body-sm", unread(t) && "font-semibold")}>{last.subject || "No subject"}</span>
                     <span className="line-clamp-1 text-body-sm break-all text-muted-foreground">{last.direction === "out" && "You: "}{last.body.slice(0, 200)}</span>

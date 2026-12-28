@@ -1,5 +1,6 @@
 import { ArrowLeft, Flag, Laptop, MessageSquare, Smartphone } from "lucide-react";
 import type { Metadata } from "next";
+import { TimeAgo } from "@/components/product/time-ago";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 
@@ -12,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getPrograms, getStudentDetail } from "@/lib/data";
-import { formatDate, formatDateTime, formatMinutes, formatMoney, timeAgo } from "@/lib/format";
+import { formatDate, formatDateTime, formatMinutes, formatMoney } from "@/lib/format";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const d = await getStudentDetail((await params).id);
@@ -72,7 +73,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
             <KV label="Signed up">{formatDate(s.createdAt)}</KV>
             <KV label="Approved">{formatDate(s.approvedAt)}</KV>
             <KV label="Access until">{formatDate(s.accessExpiresAt)}</KV>
-            <KV label="Last login">{s.lastLoginAt ? timeAgo(s.lastLoginAt) : "Never"}</KV>
+            <KV label="Last login">{s.lastLoginAt ? <TimeAgo iso={s.lastLoginAt} /> : "Never"}</KV>
           </dl>
         </Card>
 
@@ -89,7 +90,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
                     <p className="text-body-sm font-semibold">
                       {sess.deviceLabel} {sess.current && <Badge tone="info" size="sm" className="ml-1">Active now</Badge>}
                     </p>
-                    <p className="tabular text-caption text-muted-foreground">IP {sess.ip} · last active {timeAgo(sess.lastSeenAt)}</p>
+                    <p className="tabular text-caption text-muted-foreground">IP {sess.ip} · last active <TimeAgo iso={sess.lastSeenAt} /></p>
                   </div>
                   <SignOutDeviceButton id={sess.id} device={sess.deviceLabel} />
                 </li>
@@ -162,7 +163,7 @@ export default async function StudentDetailPage({ params }: { params: Promise<{ 
                   <div className="flex flex-1 flex-col gap-0.5">
                     <p className="text-body-sm font-semibold">{flagReason[f.reason]}</p>
                     {f.comment && <p className="text-caption text-muted-foreground">“{f.comment}”</p>}
-                    <p className="text-caption text-muted-foreground">{timeAgo(f.createdAt)}</p>
+                    <p className="text-caption text-muted-foreground"><TimeAgo iso={f.createdAt} /></p>
                   </div>
                   <FlagStatusBadge status={f.status} />
                 </li>

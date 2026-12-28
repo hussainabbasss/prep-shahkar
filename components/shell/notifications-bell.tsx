@@ -3,10 +3,10 @@
 import { Bell } from "lucide-react";
 import { useState } from "react";
 
+import { TimeAgo } from "@/components/product/time-ago";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { markNotificationsRead } from "@/lib/actions/student";
-import { timeAgo } from "@/lib/format";
 import type { Notification } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +35,7 @@ export function NotificationsBell({ items }: { items: Notification[] }) {
               <div className="flex flex-col gap-0.5">
                 <p className="text-body-sm font-semibold">{n.title}</p>
                 <p className="text-caption text-muted-foreground">{n.body}</p>
-                <p className="text-caption text-muted-foreground">{timeAgo(n.createdAt)}</p>
+                <p className="text-caption text-muted-foreground"><TimeAgo iso={n.createdAt} /></p>
               </div>
             </li>
           ))}

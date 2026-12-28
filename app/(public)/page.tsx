@@ -178,7 +178,7 @@ export default async function LandingPage() {
       </Section>
 
       {/* Product tour */}
-      <Section id="tour">
+      <Section id="tour" className="overflow-x-clip">
         <SectionHeading title="See what you get" sub="Real screens from the app, filled with sample data." />
         <Reveal className="mt-10 md:mt-14">
           <ProductTour />
