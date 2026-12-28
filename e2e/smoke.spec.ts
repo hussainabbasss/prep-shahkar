@@ -5,7 +5,7 @@ import { at } from "./seed";
 
 const routes = [
   "/", "/register", "/login", "/forgot-password", "/reset-password", "/pending", "/pay",
-  "/terms", "/privacy", "/about", "/contact",
+  "/study-material", "/order/:guest", "/terms", "/privacy", "/about", "/contact",
   "/app", "/app/mocks", "/app/mocks/:mock", "/app/topicals", "/app/topicals/:topic",
   "/app/drills", "/app/history", "/app/progress", "/app/flags", "/app/feedback", "/app/profile", "/app/books",
   "/app/attempt/:open", "/app/attempt/:second/result", "/app/attempt/:second/review", "/app/attempt/:first/result",

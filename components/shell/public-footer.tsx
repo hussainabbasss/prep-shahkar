@@ -15,7 +15,7 @@ function InstagramIcon({ className }: { className?: string }) {
 }
 
 const columns = [
-  { title: "Product", links: [["Features", "/#features"], ["Pricing", "/#pricing"], ["FAQ", "/#faq"]] },
+  { title: "Product", links: [["Features", "/#features"], ["Pricing", "/#pricing"], ["Study material", "/study-material"], ["FAQ", "/#faq"]] },
   { title: "Company", links: [["About", "/about"], ["Contact", "/contact"], ["Privacy", "/privacy"], ["Terms", "/terms"]] },
 ];
 

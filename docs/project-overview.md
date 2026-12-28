@@ -6,6 +6,7 @@ Shahkar Prep is a paid web platform for students preparing for the IBA Karachi u
 - **Access model:** pay to register. There is no free tier and no public quiz. Nobody can log in until an admin approves their payment.
 - **Access period:** 6 months from the date of approval.
 - **Refunds:** not applicable. Stated on the landing page, the registration form (required checkbox) and the terms page. Printed books: damaged or wrong books are replaced free if reported within 7 days of delivery, with no other returns or refunds (shown before paying, on My books and in the terms).
+- **Study material (`/study-material`):** printed books sold to anyone, no account needed. Maths Rs 2,500, English Rs 2,500, mock test Rs 1,000, or all three for Rs 5,000, delivery included. Admins change the prices in Settings → Books. Payment is by transfer and screenshot, checked by hand under Book orders. Students follow orders in My books; everyone else uses the private `/order/<id>` link in their email, which hides the address and phone number.
 - **Devices:** an account can be logged in on at most 2 devices at a time.
 - **Not affiliated with IBA Karachi.** This must be stated in the footer and on the registration page.
 

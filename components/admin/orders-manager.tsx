@@ -15,18 +15,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { orderScreenshot, updateOrder } from "@/lib/actions/admin";
-import { orderStatuses } from "@/lib/books";
+import { books, orderName, orderStatuses } from "@/lib/books";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { useAction, useSynced } from "@/lib/hooks/use-action";
 import type { BookOrder, OrderStatus } from "@/lib/types";
 import { AdminTable, KV, MobileCard, MobileList, THead, Td, Th, Tr } from "./table";
 import { FilterSelect, SearchInput, Toolbar } from "./toolbar";
 
-type Row = BookOrder & { email: string; sameScreenshot: boolean };
+type Row = BookOrder & { email: string; hasAccount: boolean; sameScreenshot: boolean };
 type Change = { status: OrderStatus; courier: string; trackingNumber: string; message: string };
 
 const names: Record<OrderStatus, string> = { placed: "Checking payment", confirmed: "Payment confirmed", packed: "Packed", shipped: "On the way", delivered: "Delivered", cancelled: "Cancelled" };
-const EMAIL_NOTE = { sent: "We've emailed the student.", off: "They'll see it in their panel.", failed: "The email didn't send, but they'll see it in their panel." };
+const EMAIL_NOTE = { sent: "We've emailed the buyer.", off: "They'll see it when they check their order.", failed: "The email didn't send, but they'll see it when they check their order." };
 
 export function OrdersManager({ orders }: { orders: Row[] }) {
   const [rows, setRows] = useSynced(orders);
@@ -54,15 +54,16 @@ export function OrdersManager({ orders }: { orders: Row[] }) {
         <FilterSelect label="Status" value={status} onChange={setStatus} options={orderStatuses.map((s) => ({ value: s, label: `${names[s]} (${rows.filter((r) => r.status === s).length})` }))} />
       </Toolbar>
       {visible.length === 0 ? (
-        <EmptyState icon={PackageOpen} title={rows.length ? "No matching orders" : "No orders yet"} description={rows.length ? undefined : "Orders appear here as soon as a student buys the book pack."} />
+        <EmptyState icon={PackageOpen} title={rows.length ? "No matching orders" : "No orders yet"} description={rows.length ? undefined : "Orders appear here as soon as someone buys a book."} />
       ) : (
         <>
           <AdminTable label="Book orders">
-            <THead><tr><Th>Order</Th><Th>Student</Th><Th>City</Th><Th numeric>Price</Th><Th>Tracking</Th><Th>Placed</Th><Th>Status</Th></tr></THead>
+            <THead><tr><Th>Order</Th><Th>Books</Th><Th>Buyer</Th><Th>City</Th><Th numeric>Price</Th><Th>Tracking</Th><Th>Placed</Th><Th>Status</Th></tr></THead>
             <tbody>
               {visible.map((o) => (
                 <Tr key={o.id} onClick={() => setOpenId(o.id)}>
                   <Td><button className="tabular font-semibold" onClick={(e) => { e.stopPropagation(); setOpenId(o.id); }}>#{o.number}</button></Td>
+                  <Td>{orderName(o.items)}</Td>
                   <Td><span className="flex flex-col"><span className="font-semibold">{o.fullName}</span><span className="tabular text-caption text-muted-foreground">{o.phone}</span></span></Td>
                   <Td>{o.city}</Td>
                   <Td numeric>{formatMoney(o.price)}</Td>
@@ -77,7 +78,7 @@ export function OrdersManager({ orders }: { orders: Row[] }) {
             {visible.map((o) => (
               <MobileCard key={o.id}>
                 <div className="flex items-start justify-between gap-3">
-                  <div><p className="tabular font-semibold">#{o.number} {o.fullName}</p><p className="text-caption text-muted-foreground">{o.city} · <TimeAgo iso={o.createdAt} /></p></div>
+                  <div><p className="tabular font-semibold">#{o.number} {o.fullName}</p><p className="text-body-sm">{orderName(o.items)}</p><p className="text-caption text-muted-foreground">{o.city} · <TimeAgo iso={o.createdAt} /></p></div>
                   <p className="tabular font-bold">{formatMoney(o.price)}</p>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2"><OrderBadge status={o.status} /><Button variant="secondary" size="sm" onClick={() => setOpenId(o.id)}>Update<span className="sr-only"> order #{o.number}</span></Button></div>
@@ -110,11 +111,11 @@ function OrderDetail({ order: o, busy, onSave }: { order: Row; busy: boolean; on
     <div className="flex flex-col gap-6 pb-6">
       <SheetHeader className="px-6 pt-6 pb-0">
         <div className="flex flex-wrap items-center gap-3"><SheetTitle className="tabular">Order #{o.number}</SheetTitle><OrderBadge status={o.status} /></div>
-        <SheetDescription>Placed {formatDateTime(o.createdAt)} by {o.email}</SheetDescription>
+        <SheetDescription>Placed {formatDateTime(o.createdAt)} by {o.email}{o.hasAccount ? "" : " (no account)"}</SheetDescription>
       </SheetHeader>
       <form className="flex flex-col gap-4 px-6" onSubmit={(e) => {
         e.preventDefault();
-        if (c.status === "cancelled" && !c.message.trim()) return setError("Write a reason so the student knows why it was cancelled.");
+        if (c.status === "cancelled" && !c.message.trim()) return setError("Write a reason so the buyer knows why it was cancelled.");
         setError(undefined);
         onSave({ status: c.status, courier: c.courier.trim(), trackingNumber: c.trackingNumber.trim(), message: c.message.trim() });
       }}>
@@ -128,13 +129,15 @@ function OrderDetail({ order: o, busy, onSave }: { order: Row; busy: boolean; on
           <Field id="o-courier" label="Courier"><Input id="o-courier" value={c.courier} maxLength={80} placeholder="Such as TCS" onChange={(e) => setC({ ...c, courier: e.target.value })} /></Field>
           <Field id="o-tracking" label="Tracking number"><Input id="o-tracking" value={c.trackingNumber} maxLength={80} className="tabular" onChange={(e) => setC({ ...c, trackingNumber: e.target.value })} /></Field>
         </div>
-        <Field id="o-message" label={c.status === "cancelled" ? "Reason shown to the student" : "Message to the student"} required={c.status === "cancelled"} error={error}>
+        <Field id="o-message" label={c.status === "cancelled" ? "Reason shown to the buyer" : "Message to the buyer"} required={c.status === "cancelled"} error={error}>
           <Textarea id="o-message" rows={2} maxLength={500} value={c.message} aria-invalid={!!error || undefined} onChange={(e) => setC({ ...c, message: e.target.value })} />
         </Field>
         <Button type="submit" loading={busy} variant={c.status === "cancelled" && o.status !== "cancelled" ? "destructive" : "primary"}>{c.status === "cancelled" && o.status !== "cancelled" ? "Cancel order" : "Save update"}</Button>
       </form>
 
       <div className="flex flex-col gap-4 border-t px-6 pt-6">
+        <h3 className="text-h4">Books to send</h3>
+        <ul className="flex flex-col gap-1 rounded-md border p-4 text-body-sm font-semibold">{o.items.map((i) => <li key={i}>{books[i].title}</li>)}</ul>
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-h4">Deliver to</h3>
           <Button variant="secondary" size="sm" onClick={() => navigator.clipboard.writeText(label).then(() => toast("Address copied"), () => toast.error("We couldn't copy that."))}><Copy /> Copy address</Button>

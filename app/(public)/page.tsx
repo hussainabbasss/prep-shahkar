@@ -10,14 +10,17 @@ import {
   Smartphone,
   Target,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 
+import { LateScripts } from "@/components/late-scripts";
 import { BrowserFrame, PhoneFrame } from "@/components/marketing/device-frames";
 import { MockDashboardPhone, MockResultPhone, MockTestPhone, MockTestScreen } from "@/components/marketing/mockups";
 import { ProductTour } from "@/components/marketing/product-tour";
 import { Reveal } from "@/components/marketing/reveal";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
+import { bookIds, books } from "@/lib/books";
 import { getSettings } from "@/lib/data";
 import { formatMoney } from "@/lib/format";
 import type { Settings } from "@/lib/types";
@@ -112,7 +115,7 @@ export default async function LandingPage() {
   const methods = settings.paymentAccounts.map((a) => a.method);
 
   return (
-    <>
+    <LateScripts>
       {/* Hero */}
       <section className="overflow-hidden pt-10 pb-16 md:pt-16 md:pb-24 lg:pt-20 lg:pb-32">
         <div className="mx-auto grid max-w-page items-center gap-14 px-4 md:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-12">
@@ -258,6 +261,27 @@ export default async function LandingPage() {
         </Reveal>
       </Section>
 
+      {/* Books */}
+      {settings.bookPack.open && (
+        <Section id="books" className="border-t">
+          <SectionHeading title="Prefer to study on paper?" sub="Printed textbooks and a mock test, delivered to you. You don't need an account to order." />
+          <ul className="mx-auto mt-10 grid max-w-3xl grid-cols-3 gap-3 sm:gap-8 md:mt-14">
+            {bookIds.map((id, i) => (
+              <Reveal as="li" key={id} delay={i * 60}>
+                <Link href="/study-material" className="group flex flex-col gap-3 rounded-sm text-center">
+                  <Image src={books[id].cover} alt="" width={560} height={792} unoptimized className="h-auto w-full rounded-sm border shadow-md transition-transform duration-200 motion-safe:group-hover:-translate-y-1" />
+                  <span className="flex flex-col"><span className="text-body-sm font-semibold">{books[id].title}</span><span className="tabular text-body-sm text-muted-foreground">{formatMoney(settings.bookPrices[id])}</span></span>
+                </Link>
+              </Reveal>
+            ))}
+          </ul>
+          <Reveal className="mt-8 flex flex-col items-center gap-4 text-center md:mt-10">
+            <p className="text-body">Or get all three for <span className="tabular font-bold">{formatMoney(settings.bookPack.price)}</span>. Delivery is included.</p>
+            <Button asChild size="lg"><Link href="/study-material">See the books</Link></Button>
+          </Reveal>
+        </Section>
+      )}
+
       {/* FAQ */}
       <Section id="faq" className="border-t bg-card">
         <SectionHeading title="Questions, answered" sub="Everything you need to know before you register." />
@@ -291,6 +315,6 @@ export default async function LandingPage() {
           </Button>
         </div>
       </section>
-    </>
+    </LateScripts>
   );
 }

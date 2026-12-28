@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 
 import { requireAccount } from "@/lib/auth/account";
-import { orderUpdate, soldAt } from "@/lib/books";
+import { bookIds, isPack, orderUpdate, soldAt } from "@/lib/books";
 import { mediaUrls } from "@/lib/media";
 import { programs } from "@/lib/programs";
 import { predict } from "@/lib/scoring";
@@ -369,7 +369,7 @@ export async function listNotifications(): Promise<Notification[]> {
 }
 
 const toOrder = (o: Row): BookOrder => ({
-  id: o.id, number: o.number, fullName: o.full_name, phone: o.phone, address: o.address, city: o.city, notes: o.notes, price: o.price, method: o.method,
+  id: o.id, number: o.number, items: o.items ?? [...bookIds], fullName: o.full_name, phone: o.phone, address: o.address, city: o.city, notes: o.notes, price: o.price, method: o.method,
   transactionId: o.transaction_id, status: o.status, courier: o.courier, trackingNumber: o.tracking_number, message: o.message, history: o.history, createdAt: o.created_at,
 });
 /** Newest first. Null if they couldn't be loaded, so a problem with orders never takes the home page down. */
@@ -378,6 +378,16 @@ export async function listMyOrders(): Promise<BookOrder[] | null> {
   const { data, error } = await (await createClient()).from("book_orders").select("*").eq("user_id", profile.id).order("created_at", { ascending: false }).limit(50);
   if (error) console.error("loading book orders failed:", error.message);
   return error ? null : data.map(toOrder);
+}
+
+/**
+ * One order by its private link, for buyers without an account. The ID is random, so only someone with the link can
+ * find it. The page still leaves out the address and phone number, because links get forwarded.
+ */
+export async function getOrderByLink(orderId: string): Promise<BookOrder | null> {
+  const { data, error } = await createAdminClient().from("book_orders").select("*").eq("id", orderId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? toOrder(data) : null;
 }
 
 /* ======================= admin ======================= */
@@ -409,29 +419,30 @@ export async function listMail(): Promise<MailThread[]> {
   }));
 }
 
-export async function listBookOrders(): Promise<(BookOrder & { email: string; sameScreenshot: boolean })[]> {
+export async function listBookOrders(): Promise<(BookOrder & { email: string; hasAccount: boolean; sameScreenshot: boolean })[]> {
   const db = await createClient();
   const [rows, payments] = await Promise.all([
     all((a, b) => db.from("book_orders").select("*, student:profiles!book_orders_user_id_fkey(email)").order("created_at", { ascending: false }).order("id").range(a, b)),
     all((a, b) => db.from("payments").select("id, screenshot_hash").order("id").range(a, b)),
   ]);
   const seen = Map.groupBy([...rows, ...payments], (r: Row) => r.screenshot_hash as string);
-  return rows.map((o: Row) => ({ ...toOrder(o), email: o.student.email, sameScreenshot: seen.get(o.screenshot_hash)!.length > 1 }));
+  return rows.map((o: Row) => ({ ...toOrder(o), email: o.email ?? o.student?.email ?? "", hasAccount: !!o.user_id, sameScreenshot: seen.get(o.screenshot_hash)!.length > 1 }));
 }
 
 export async function getAdminStats(days: number | null = 30, round: number | null = null) {
   const db = await createClient();
-  const [s, referrals, bank, waiting, orders] = await Promise.all([
+  const [s, referrals, bank, waiting, allOrders] = await Promise.all([
     rpc<Row>("admin_stats", { p_days: days, p_round: round }), listReferralCodes(), listQuestionsAdmin(),
     all((a, b) => {
       const q = db.from("profiles").select("id, payments!payments_user_id_fkey(status)").eq("role", "student").eq("status", "pending");
       return (round ? q.eq("target_round", round) : q).order("id").range(a, b);
     }),
     all((a, b) => {
-      const q = db.from("book_orders").select("price, status, history, created_at, student:profiles!book_orders_user_id_fkey!inner(role)").eq("student.role", "student").neq("status", "cancelled");
-      return (round ? q.eq("student.target_round", round) : q).order("id").range(a, b);
+      return db.from("book_orders").select("*, student:profiles!book_orders_user_id_fkey(role, target_round)").neq("status", "cancelled").order("id").range(a, b);
     }),
   ]);
+  // Admins' own test orders aren't sales. Buyers without an account have no test round, so they only count in "all rounds".
+  const orders = allOrders.filter((o) => o.student?.role !== "admin" && (!round || o.student?.target_round === round));
   // The same days as admin_stats: whole days in Karachi (UTC+5), today included.
   const DAY = 86_400_000, KARACHI = 5 * 3_600_000;
   const from = days ? (Math.floor((Date.now() + KARACHI) / DAY) - (days - 1)) * DAY - KARACHI : 0;
@@ -443,7 +454,7 @@ export async function getAdminStats(days: number | null = 30, round: number | nu
   const measured = published.filter((q) => q.timesAnswered >= 5).sort((a, b) => a.percentCorrect - b.percentCorrect);
   return {
     totals: {
-      approved: s.approved, pending: waiting.length - unpaid, unpaid, rejected: s.rejected, revenue: s.revenue + bookRevenue, bookRevenue, booksSold: sold.length, booksToCheck: orders.filter((o) => o.status === "placed").length, approvalsToday: s.approvals_today, approvalsWeek: s.approvals_week,
+      approved: s.approved, pending: waiting.length - unpaid, unpaid, rejected: s.rejected, revenue: s.revenue + bookRevenue, bookRevenue, booksSold: sold.filter((o) => isPack(o.items ?? bookIds)).length, singleBooksSold: sold.filter((o) => o.items && !isPack(o.items)).reduce((n, o) => n + o.items.length, 0), booksToCheck: orders.filter((o) => o.status === "placed").length, approvalsToday: s.approvals_today, approvalsWeek: s.approvals_week,
       active7d: s.active_7d, attemptsToday: s.attempts_today, questionsAnswered: s.questions_answered,
     },
     daily: (s.daily as Row[]).map((d) => ({

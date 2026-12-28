@@ -91,10 +91,10 @@ export const sendReceived = (to: string, name: string) => send({
   button: { label: "Check your status", path: "/pending" },
 });
 
-/** Does nothing if there's no account with that address. */
-export const sendOrderUpdate = (to: string, name: string, order: Parameters<typeof orderUpdate>[0]) => {
+/** `path` is where they follow it: My books, or the order's own page for buyers without an account. */
+export const sendOrderUpdate = (to: string, name: string, order: Parameters<typeof orderUpdate>[0], path: string) => {
   const { title, body } = orderUpdate(order);
-  return send({ to, subject: title, body: `Hi ${firstName(name)},\n\n${body}`, button: { label: "Track your order", path: "/app/books" } });
+  return send({ to, subject: title, body: `Hi ${firstName(name)},\n\n${body}`, button: { label: "Track your order", path } });
 };
 
 export async function sendPasswordReset(to: string): Promise<EmailResult> {

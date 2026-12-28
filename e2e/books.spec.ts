@@ -125,7 +125,7 @@ test("cancelling needs a reason, and the student can order again", async ({ page
   await admin.getByRole("combobox", { name: "Status" }).click();
   await admin.getByRole("option", { name: "Cancelled" }).click();
   await admin.getByRole("button", { name: "Cancel order" }).click();
-  await expect(admin.getByText("Write a reason so the student knows why it was cancelled.")).toBeVisible();
+  await expect(admin.getByText("Write a reason so the buyer knows why it was cancelled.")).toBeVisible();
   await admin.getByLabel(/Reason shown/).fill("We couldn't find this payment.");
   await admin.getByRole("button", { name: "Cancel order" }).click();
   await expect(admin.getByText(`Order #${o.number}: Cancelled`)).toBeVisible();
@@ -223,5 +223,117 @@ test("the dashboard counts book sales once the payment is confirmed", async ({ b
   await admin.setViewportSize({ width: 375, height: 812 });
   await noHorizontalScroll(admin);
   await snap(admin, "dashboard-phone");
+  await office.close();
+});
+
+test("anyone can buy one book without an account, then follow it by link", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const watch = watchErrors(page);
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Study material" }).click();
+  await expect(page).toHaveURL(/\/study-material$/);
+  const pack = page.getByRole("region", { name: "The complete book pack" });
+  await expect(pack).toContainText("Rs 5,000");
+  await expect(pack).toContainText("Rs 6,000");
+  await expect(pack).toContainText("Save Rs 1,000");
+  for (const [name, price] of [["IBA Maths Textbook", "Rs 2,500"], ["IBA English Textbook", "Rs 2,500"], ["IBA Mock Test", "Rs 1,000"]]) {
+    await expect(page.getByRole("article", { name })).toContainText(price);
+  }
+  if (shots) { await page.waitForLoadState("networkidle"); await page.screenshot({ path: `${shots}/shop.png`, fullPage: true }); }
+
+  await page.getByRole("button", { name: "Buy now IBA Mock Test" }).click();
+  const dialog = page.getByRole("dialog", { name: "Where should we send your order?" });
+  await dialog.getByLabel(/Full name/).fill("Guest Buyer");
+  await dialog.getByLabel(/Phone/).fill("0300 7654321");
+  await dialog.getByLabel(/City/).fill("Lahore");
+  await dialog.getByLabel(/Delivery address/).fill("House 9, Street 2, Model Town");
+  await dialog.getByRole("button", { name: "Continue to payment" }).click();
+  await expect(dialog.getByText("Enter a valid email address.")).toBeVisible();
+  await expect(dialog.getByLabel(/Email/)).toBeFocused();
+  await snap(page, "shop-step1");
+  const email = `guest-${Date.now()}@example.com`, paid = tx();
+  await dialog.getByLabel(/Email/).fill(email);
+  await dialog.getByRole("button", { name: "Continue to payment" }).click();
+  const pay = page.getByRole("dialog", { name: "Pay Rs 1,000" });
+  await pay.getByLabel(/Transaction ID/).fill(paid);
+  await pay.locator('input[type="file"]').setInputFiles({ name: "paid.png", mimeType: "image/png", buffer: await picture() });
+  await pay.getByRole("button", { name: "Place order" }).click();
+  await page.waitForURL(/\/order\/[0-9a-f-]{36}$/);
+  const { data: saved } = await db.from("book_orders").select("*").eq("transaction_id", paid).single();
+  expect(saved).toMatchObject({ user_id: null, email, items: ["mock"], price: 1000, status: "placed", city: "Lahore" });
+  expect(page.url()).toContain(saved!.id);
+  await expect(page.getByRole("heading", { name: `Order #${saved!.number}` })).toBeVisible();
+  await expect(page.getByText("IBA Mock Test")).toBeVisible();
+  await expect(page.getByText(/Model Town|7654321/)).toHaveCount(0); // links get forwarded
+  await snap(page, "order-guest");
+  const [first] = mailTo(email);
+  expect(first.subject).toBe(`We got your book order #${saved!.number}`);
+  expect(first.text).toContain("IBA Mock Test: Rs 1,000");
+  expect(first.text).toContain(`/order/${saved!.id}`);
+
+  const office = await browser.newContext({ storageState: "e2e/.auth/admin.json", viewport: { width: 1280, height: 800 } });
+  const admin = await office.newPage();
+  await admin.goto("/admin/orders");
+  await admin.getByRole("table").getByRole("button", { name: `#${saved!.number}` }).click();
+  const sheet = admin.getByRole("dialog");
+  await expect(sheet.getByText(`${email} (no account)`)).toBeVisible();
+  await expect(sheet.getByRole("img", { name: /Payment screenshot/ })).toBeVisible();
+  await snap(admin, "admin-guest");
+  await sheet.getByRole("combobox", { name: "Status" }).click();
+  await admin.getByRole("option", { name: "Payment confirmed" }).click();
+  await sheet.getByRole("button", { name: "Save update" }).click();
+  await expect(admin.getByText(`Order #${saved!.number}: Payment confirmed`)).toBeVisible();
+  await snap(admin, "admin-orders-list");
+  await office.close();
+  await page.reload();
+  await expect(page.getByText("We're getting your order ready.")).toBeVisible();
+  expect(mailTo(email).map((m) => m.subject)).toContain(`Payment confirmed for order #${saved!.number}`);
+  for (const path of ["/study-material", `/order/${saved!.id}`]) {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    await noHorizontalScroll(page);
+    if (shots) await page.screenshot({ path: `${shots}/phone${path.slice(0, 6).replace("/", "-")}.png`, fullPage: true });
+  }
+  watch.expectNone();
+  expect((await page.goto(`/order/${crypto.randomUUID()}`))!.status()).toBe(404);
+});
+
+test("a student's order from the shop goes under My books, at the real price", async ({ page }) => {
+  const buyer = await createAccount("books-shop", settled());
+  await logIn(page, buyer.email);
+  await page.goto("/study-material");
+  await page.getByRole("button", { name: "Buy now IBA Maths Textbook" }).click();
+  const dialog = page.getByRole("dialog");
+  const fields = { "Full name": "Shop Student", Email: buyer.email, "Phone number": "0300 1112223", City: "Karachi", "Delivery address": "House 5, Street 1, PECHS" };
+  for (const [label, value] of Object.entries(fields)) await dialog.getByLabel(new RegExp(label)).fill(value);
+  await dialog.getByRole("button", { name: "Continue to payment" }).click();
+  await dialog.getByLabel(/Transaction ID/).fill(tx());
+  await dialog.locator('input[type="file"]').setInputFiles({ name: "paid.png", mimeType: "image/png", buffer: await picture() });
+  // The admin raises the price while the dialog is open.
+  const prices = (maths: number) => db.from("settings").upsert({ key: "book_prices", value: { maths, english: 2500, mock: 1000 }, is_public: true }).select("key");
+  must(await prices(2600));
+  await dialog.getByRole("button", { name: "Place order" }).click();
+  await expect(dialog.getByText("The price changed while you were ordering. Refresh the page to see the new one.")).toBeVisible();
+  must(await prices(2500));
+  await dialog.getByRole("button", { name: "Place order" }).click();
+  await page.waitForURL(/\/app\/books$/);
+  await expect(page.getByText("IBA Maths Textbook")).toBeVisible();
+  const { data } = await db.from("book_orders").select("items, price").eq("user_id", buyer.id).single();
+  expect(data).toEqual({ items: ["maths"], price: 2500 });
+});
+
+test("visitors' orders are private, need a way to reach them, and count as sales", async ({ browser }) => {
+  const guest = (more: Record<string, unknown> = {}) => ({ ...order({ id: "" }, more), user_id: null });
+  expect((await db.from("book_orders").insert(guest())).error?.code).toBe("23514");
+  expect((await db.from("book_orders").insert(guest({ email: "a@example.com", items: ["calculator"] }))).error?.code).toBe("23514");
+  const office = await browser.newContext({ storageState: "e2e/.auth/admin.json" });
+  const admin = await office.newPage();
+  const singles = async () => { await admin.goto("/admin?range=all"); return Number(/(\d+) single book/.exec(await admin.locator("main").innerText())![1]); };
+  const before = await singles();
+  const saved = must(await db.from("book_orders").insert(guest({ email: "a@example.com", items: ["maths"], price: 2500, status: "confirmed" })).select("id").single())!;
+  const someone = await signedIn(await createAccount("books-nosy", approved()));
+  expect((await someone.from("book_orders").select("id").eq("id", saved.id)).data).toHaveLength(0);
+  expect(await singles()).toBeGreaterThan(before);
   await office.close();
 });

@@ -287,9 +287,12 @@ export interface Notification {
 
 export type OrderStatus = "placed" | "confirmed" | "packed" | "shipped" | "delivered" | "cancelled";
 
+export type BookId = "maths" | "english" | "mock";
+
 export interface BookOrder {
   id: string;
   number: number;
+  items: BookId[];
   fullName: string;
   phone: string;
   address: string;
@@ -320,8 +323,10 @@ export interface ImportBatch {
 
 export interface Settings {
   price: number;
-  /** The printed books. Students can only order while it's open. */
+  /** All three printed books together. `open` switches every book order on or off. */
   bookPack: { price: number; fullPrice: number; open: boolean };
+  /** Each book bought on its own. */
+  bookPrices: Record<BookId, number>;
   accessMonths: number;
   maxDevices: number;
   refundText: string;

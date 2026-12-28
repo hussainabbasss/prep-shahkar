@@ -13,7 +13,7 @@ export default async function TermsPage() {
   const devices = `${maxDevices} device${maxDevices === 1 ? "" : "s"}`;
   return (
     <LegalPage title="Terms of use" updated="28 December 2026">
-      <p>These terms apply when you use Shahkar Prep or order books from us. By creating an account, you agree to them. If you&apos;re under 18, ask a parent or guardian to read them and agree before you pay.</p>
+      <p>These terms apply when you use Shahkar Prep or order books from us. By creating an account or placing an order, you agree to them. If you&apos;re under 18, ask a parent or guardian to read them and agree before you pay.</p>
 
       <h2>Not affiliated with IBA Karachi</h2>
       <p>Shahkar Prep is an independent practice platform. We are not affiliated with, endorsed by or connected to the Institute of Business Administration, Karachi. All questions are written by Shahkar Prep.</p>
@@ -42,7 +42,7 @@ export default async function TermsPage() {
       <h2>Printed books</h2>
       <ul>
         <li>The price shown when you order includes delivery.</li>
-        <li>We send your books after we&apos;ve checked your payment. You can follow your order on the My books page.</li>
+        <li>We send your books after we&apos;ve checked your payment. You can follow your order from the link in our emails, or on the My books page if you have an account.</li>
         <li>Make sure your address and phone number are correct. The courier uses them to reach you.</li>
       </ul>
       <p>{BOOKS_REFUND}</p>

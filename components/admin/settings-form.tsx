@@ -22,7 +22,7 @@ import { ReferralCodes } from "./referral-codes";
 
 const SECTIONS = [
   ["pricing", "Price and access"],
-  ["books", "Book pack"],
+  ["books", "Books"],
   ["payments", "Payment accounts"],
   ["referrals", "Referral codes"],
   ["emails", "Email templates"],
@@ -49,6 +49,7 @@ function Section({ id, title, description, children }: { id: string; title: stri
 
 export function SettingsForm({ settings, referrals, admins, me, emailOn }: { settings: Settings; referrals: ReferralCode[]; admins: Profile[]; me: string; emailOn: boolean }) {
   const [price, setPrice] = useState(String(settings.price));
+  const [singles, setSingles] = useState({ maths: String(settings.bookPrices.maths), english: String(settings.bookPrices.english), mock: String(settings.bookPrices.mock) });
   const [books, setBooks] = useState({ price: String(settings.bookPack.price), fullPrice: String(settings.bookPack.fullPrice), open: settings.bookPack.open });
   const [months, setMonths] = useState(String(settings.accessMonths));
   const [devices, setDevices] = useState(String(settings.maxDevices));
@@ -63,7 +64,7 @@ export function SettingsForm({ settings, referrals, admins, me, emailOn }: { set
 
   const save = () =>
     run(() => saveSettings({
-      price: num(price), bookPack: { price: num(books.price), fullPrice: num(books.fullPrice), open: books.open }, accessMonths: num(months), maxDevices: num(devices), refundText: refund, roundDates: rounds, emailTemplates: templates,
+      price: num(price), bookPack: { price: num(books.price), fullPrice: num(books.fullPrice), open: books.open }, bookPrices: { maths: num(singles.maths), english: num(singles.english), mock: num(singles.mock) }, accessMonths: num(months), maxDevices: num(devices), refundText: refund, roundDates: rounds, emailTemplates: templates,
       paymentAccounts: accounts.filter((a) => a.title.trim() || a.number.trim()),
       testDefaults: { minutes: num(defaults.minutes), maths: num(defaults.maths), english: num(defaults.english), correct: num(defaults.correct), wrong: num(defaults.wrong), skipped: num(defaults.skipped) },
     }), ({ changed }) => (changed ? toast.success("Settings saved", { description: "Changes are recorded in the audit log." }) : toast("Nothing to save", { description: "These settings are already saved." })));
@@ -101,16 +102,23 @@ export function SettingsForm({ settings, referrals, admins, me, emailOn }: { set
           </Field>
         </Section>
 
-        <Section id="books" title="Book pack" description="The printed books students can order from their home page.">
+        <Section id="books" title="Books" description="The printed books sold on the Study material page and in the student panel. Prices include delivery.">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="s-book-price" label="Book price (Rs)" helper="What students pay.">
+            <Field id="s-book-price" label="Book pack price (Rs)" helper="For all three together.">
               <Input id="s-book-price" type="number" inputMode="numeric" value={books.price} onChange={(e) => setBooks({ ...books, price: e.target.value })} />
             </Field>
-            <Field id="s-book-full" label="Full price (Rs)" helper="Shown crossed out. Same as the book price means no discount.">
+            <Field id="s-book-full" label="Pack price before discount (Rs)" helper="Shown crossed out to students. Same as the pack price means no discount.">
               <Input id="s-book-full" type="number" inputMode="numeric" value={books.fullPrice} onChange={(e) => setBooks({ ...books, fullPrice: e.target.value })} />
             </Field>
           </div>
-          <label className="flex items-center gap-3 text-body-sm font-semibold"><Switch checked={books.open} onCheckedChange={(open) => setBooks({ ...books, open })} /> Students can order books</label>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {([["maths", "Maths textbook (Rs)"], ["english", "English textbook (Rs)"], ["mock", "Mock test (Rs)"]] as const).map(([k, label]) => (
+              <Field key={k} id={`s-book-${k}`} label={label}>
+                <Input id={`s-book-${k}`} type="number" inputMode="numeric" value={singles[k]} onChange={(e) => setSingles({ ...singles, [k]: e.target.value })} />
+              </Field>
+            ))}
+          </div>
+          <label className="flex items-center gap-3 text-body-sm font-semibold"><Switch checked={books.open} onCheckedChange={(open) => setBooks({ ...books, open })} /> People can order books</label>
         </Section>
 
         <Section id="payments" title="Payment accounts" description="Where students send money. Leave a method empty to hide it. Registration stays closed until at least one is filled in.">

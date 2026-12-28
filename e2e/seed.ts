@@ -6,7 +6,7 @@ import { approved, createAccount, db, inDays, must, signedIn } from "./accounts"
 
 const FILE = "e2e/.auth/ids.json";
 export type Ids = {
-  mock: string; mock2: string; drill: string; topic: string; question: string; student: string; studentPage: string; open: string; first: string; second: string;
+  mock: string; mock2: string; drill: string; topic: string; question: string; student: string; studentPage: string; open: string; first: string; second: string; guest: string;
 };
 export const ids = () => JSON.parse(readFileSync(FILE, "utf8")) as Ids;
 /** Turns "/app/mocks/:mock" into a real address. */
@@ -96,7 +96,12 @@ export async function seed() {
   must(await me.rpc("report_question", { p_question_id: question, p_attempt_id: null, p_reason: "typo", p_comment: "Seeded report", p_option: null }));
   must(await me.rpc("send_feedback", { p_category: "bug", p_message: "Seeded feedback message", p_screenshot_path: null }));
 
-  const found: Ids = { mock, mock2, drill, topic: topicId.get("Linear functions") ?? [...topicId.values()][0], question, student: people.student.id, studentPage: people.student.id, open, first, second };
+  const { data: sold, error: orderError } = await db.from("book_orders").insert({
+    email: "visitor@example.com", full_name: "Visitor Buyer", phone: "0300 1234567", address: "House 1, Street 2, Clifton", city: "Karachi", items: ["english"], price: 2500,
+    method: "JazzCash", transaction_id: "SEEDBOOK1", screenshot_path: "shop/none.webp", screenshot_hash: "seed-book",
+  }).select("id").single();
+  if (orderError) throw new Error(orderError.message);
+  const found: Ids = { mock, mock2, drill, topic: topicId.get("Linear functions") ?? [...topicId.values()][0], question, student: people.student.id, studentPage: people.student.id, open, first, second, guest: sold.id };
   writeFileSync(FILE, JSON.stringify(found));
   return people;
 }

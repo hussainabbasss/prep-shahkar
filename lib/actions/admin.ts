@@ -97,20 +97,20 @@ const orderChange = z.object({
   trackingNumber: z.string().trim().max(80, "That tracking number is too long."), message: z.string().trim().max(500, "Keep the message under 500 characters."),
 });
 type Updated = { email: EmailResult; changed: boolean };
-/** Moves an order along. The student hears about it in the app and by email. */
+/** Moves an order along. The buyer hears about it by email, and in the app if they have an account. */
 export async function updateOrder(orderId: string, change: z.input<typeof orderChange>): Promise<Result<Updated>> {
   const p = orderChange.safeParse(change);
   if (!p.success) return firstIssue(p.error);
-  if (p.data.status === "cancelled" && !p.data.message) return no("Write a reason so the student knows why it was cancelled.", "message");
+  if (p.data.status === "cancelled" && !p.data.message) return no("Write a reason so the buyer knows why it was cancelled.", "message");
   return admin<Updated>({ email: "off", changed: true }, async (db) => {
     if (!id.safeParse(orderId).success) return bad;
     const { data: changed, error } = await db.rpc("update_book_order", { p_id: orderId, p_status: p.data.status, p_courier: p.data.courier, p_tracking: p.data.trackingNumber, p_message: p.data.message });
     if (error?.code === "23505") return no("This order's transaction ID has been used on another order since it was cancelled.");
     if (error) return failed(error);
     if (!changed || !emailIsOn()) return { ok: true, changed, email: "off" };
-    const { data } = await db.from("book_orders").select("number, full_name, student:profiles!book_orders_user_id_fkey(email)").eq("id", orderId).single();
-    const to = (data?.student as unknown as { email: string } | undefined)?.email;
-    return { ok: true, changed, email: to ? await sendOrderUpdate(to, data!.full_name, { number: data!.number, status: p.data.status, courier: p.data.courier, tracking: p.data.trackingNumber, message: p.data.message }) : "failed" };
+    const { data } = await db.from("book_orders").select("number, full_name, email, user_id, student:profiles!book_orders_user_id_fkey(email)").eq("id", orderId).single();
+    const to = data?.email ?? (data?.student as unknown as { email: string } | null)?.email;
+    return { ok: true, changed, email: to ? await sendOrderUpdate(to, data!.full_name, { number: data!.number, status: p.data.status, courier: p.data.courier, tracking: p.data.trackingNumber, message: p.data.message }, data!.user_id ? "/app/books" : `/order/${orderId}`) : "failed" };
   });
 }
 
@@ -224,6 +224,7 @@ const settingsSchema = z.object({
   price: whole("the price", 1, 1_000_000),
   bookPack: z.object({ price: whole("the book price", 1, 1_000_000), fullPrice: whole("the full book price", 1, 1_000_000), open: z.boolean() })
     .refine((b) => b.price <= b.fullPrice, "The book price can't be higher than its full price."),
+  bookPrices: z.object({ maths: whole("the Maths textbook price", 1, 1_000_000), english: whole("the English textbook price", 1, 1_000_000), mock: whole("the mock test price", 1, 1_000_000) }),
   accessMonths: whole("the access period", 1, 36),
   maxDevices: whole("the number of devices", 1, 10),
   refundText: z.string().trim().min(5, "Write the refund policy.").max(500),

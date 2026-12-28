@@ -12,34 +12,36 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { orderBooks } from "@/lib/actions/books";
-import { BOOKS_REFUND } from "@/lib/books";
+import { BOOKS_REFUND, books, type ProductId } from "@/lib/books";
 import { formatMoney } from "@/lib/format";
 import { shrinkImage } from "@/lib/shrink-image";
 import type { Settings } from "@/lib/types";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
-import { deliverySchema, orderPaymentSchema } from "@/lib/validation/books";
+import { deliverySchema, guestDeliverySchema, orderPaymentSchema } from "@/lib/validation/books";
 
-type Props = { price: number; accounts: Settings["paymentAccounts"]; person: { fullName: string; phone: string; city: string } };
+/** Without a `person`, the buyer may not have an account, so the form also asks for an email. */
+type Props = { product: ProductId; price: number; accounts: Settings["paymentAccounts"]; person?: { fullName: string; phone: string; city: string } };
 
-export function BuyBooks({ compact, ...props }: Props & { compact?: boolean }) {
+export function BuyBooks({ compact, wide, ...props }: Props & { compact?: boolean; wide?: boolean }) {
   const hydrated = useHydrated();
   const [open, setOpen] = useState(false);
   if (!props.accounts.length) return <p className="text-body-sm text-muted-foreground">Orders open soon.</p>;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size={compact ? undefined : "lg"} disabled={!hydrated} className="w-full sm:w-auto sm:self-start"><ShoppingBag /> Buy now</Button>
+        <Button size={compact ? undefined : "lg"} disabled={!hydrated} className={cn("w-full", !wide && "sm:w-auto sm:self-start")}><ShoppingBag /> Buy now{props.product !== "pack" && <span className="sr-only">{books[props.product].title}</span>}</Button>
       </DialogTrigger>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-130"><OrderForm {...props} /></DialogContent>
     </Dialog>
   );
 }
 
-const DELIVERY_FIELDS = ["fullName", "phone", "address", "city", "notes"];
+const DELIVERY_FIELDS = ["fullName", "email", "phone", "address", "city", "notes"];
 
 /** Address, then payment. Both steps stay on the page, so going back never loses what was typed. */
-function OrderForm({ price, accounts, person }: Props) {
+function OrderForm({ product, price, accounts, person }: Props) {
+  const delivery = person ? deliverySchema : guestDeliverySchema;
   const form = useRef<HTMLFormElement>(null);
   const [step, setStep] = useState<1 | 2>(1);
   const [file, setFile] = useState<File | null>(null);
@@ -55,7 +57,7 @@ function OrderForm({ price, accounts, person }: Props) {
     requestAnimationFrame(() => document.getElementById(`order-${first}`)?.focus());
     return false;
   };
-  const check = (schema: typeof deliverySchema | typeof orderPaymentSchema, more: Record<string, string> = {}) => {
+  const check = (schema: typeof deliverySchema | typeof guestDeliverySchema | typeof orderPaymentSchema, more: Record<string, string> = {}) => {
     const parsed = schema.safeParse(Object.fromEntries(new FormData(form.current!)));
     const found: Record<string, string> = {};
     if (!parsed.success) for (const i of parsed.error.issues) found[String(i.path[0])] ??= i.message;
@@ -65,15 +67,16 @@ function OrderForm({ price, accounts, person }: Props) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
-    if (step === 1) { if (check(deliverySchema)) setStep(2); return; }
+    if (step === 1) { if (check(delivery)) setStep(2); return; }
     if (!check(orderPaymentSchema, file ? {} : { screenshot: "Upload a screenshot of your payment." })) return;
     setLoading(true);
     try {
       const data = new FormData(form.current!);
       data.set("screenshot", await shrinkImage(file!));
       data.set("price", String(price));
+      data.set("product", product);
       const result = await orderBooks(data);
-      if (result.ok) return window.location.assign("/app/books"); // a full load, so the order is there
+      if (result.ok) return window.location.assign(result.path); // a full load, so the order is there
       show({ [result.field ?? "form"]: result.message });
     } catch {
       setErrors({ form: "We couldn't reach the server. Check your connection and try again." });
@@ -85,23 +88,28 @@ function OrderForm({ price, accounts, person }: Props) {
     <form ref={form} method="post" onSubmit={submit} onInput={(e) => { const k = (e.target as HTMLInputElement).name; if (errors[k]) setErrors({ ...errors, [k]: "" }); }} noValidate className="flex min-w-0 flex-col gap-5">
       <DialogHeader>
         <p className="text-overline text-muted-foreground uppercase">Step {step} of 2</p>
-        <DialogTitle>{step === 1 ? "Where should we send your books?" : `Pay ${formatMoney(price)}`}</DialogTitle>
+        <DialogTitle>{step === 1 ? `Where should we send your ${product === "pack" ? "books" : "order"}?` : `Pay ${formatMoney(price)}`}</DialogTitle>
         <DialogDescription>
-          {step === 1 ? "Maths textbook, English textbook and the Grand Test." : "Delivery is included. Send the money to one of these accounts, then upload your screenshot."}
+          {step === 1 ? product === "pack" ? "Maths textbook, English textbook and the mock test." : `${books[product].title}, ${formatMoney(price)} with delivery.` : "Delivery is included. Send the money to one of these accounts, then upload your screenshot."}
         </DialogDescription>
       </DialogHeader>
       {errors.form && <InlineAlert tone="danger" title="Order not placed">{errors.form}</InlineAlert>}
 
       <div className={cn("flex flex-col gap-4", step !== 1 && "hidden")}>
         <Field id="order-fullName" label="Full name" required error={errors.fullName}>
-          <Input {...a("fullName")} defaultValue={person.fullName} autoComplete="name" />
+          <Input {...a("fullName")} defaultValue={person?.fullName} autoComplete="name" />
         </Field>
+        {!person && (
+          <Field id="order-email" label="Email" required error={errors.email} helper="We'll send updates about your order here.">
+            <Input {...a("email")} type="email" autoComplete="email" />
+          </Field>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="order-phone" label="Phone number" required error={errors.phone}>
-            <Input {...a("phone")} type="tel" defaultValue={person.phone} autoComplete="tel" className="tabular" />
+            <Input {...a("phone")} type="tel" defaultValue={person?.phone} autoComplete="tel" className="tabular" />
           </Field>
           <Field id="order-city" label="City" required error={errors.city}>
-            <Input {...a("city")} defaultValue={person.city} autoComplete="address-level2" />
+            <Input {...a("city")} defaultValue={person?.city} autoComplete="address-level2" />
           </Field>
         </div>
         <Field id="order-address" label="Delivery address" required error={errors.address}>

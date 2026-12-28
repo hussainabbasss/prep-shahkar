@@ -32,10 +32,10 @@ export async function readImage(file: File, field = "screenshot") {
   }
 }
 
-type Row = Record<string, string | number>;
-/** Uploads the screenshot and saves the payment (or book order) it belongs to. A failed save removes the upload. */
-export async function saveWithScreenshot(admin: Admin, table: "payments" | "book_orders", userId: string, row: Row, shot: { image: Buffer; hash: string }): Promise<ActionResult> {
-  const path = `${userId}/${randomUUID()}.webp`;
+type Row = Record<string, string | number | string[] | null>;
+/** Uploads the screenshot and saves the payment (or book order) it belongs to. A failed save removes the upload. `userId` is null for a buyer without an account. */
+export async function saveWithScreenshot(admin: Admin, table: "payments" | "book_orders", userId: string | null, row: Row, shot: { image: Buffer; hash: string }): Promise<ActionResult> {
+  const path = `${userId ?? "shop"}/${randomUUID()}.webp`;
   const bucket = admin.storage.from("payment-proofs");
   const { error: uploadError } = await bucket.upload(path, shot.image, { contentType: "image/webp" });
   if (uploadError) {

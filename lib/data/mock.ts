@@ -296,15 +296,18 @@ export async function listNotifications() {
 }
 
 const sampleOrder = (number: number, status: BookOrder["status"], hours: number): BookOrder => ({
-  id: `order-${number}`, number, fullName: "Ayesha Khan", phone: "0300 1234567", address: "House 12, Street 4, Gulshan-e-Iqbal", city: "Karachi", notes: "", price: 5000,
+  id: `order-${number}`, number, items: number === 1002 ? ["maths"] : ["maths", "english", "mock"], fullName: "Ayesha Khan", phone: "0300 1234567", address: "House 12, Street 4, Gulshan-e-Iqbal", city: "Karachi", notes: "", price: number === 1002 ? 2500 : 5000,
   method: "JazzCash", transactionId: `BK${number}77`, status, courier: null, trackingNumber: null, message: null, history: [],
   createdAt: new Date(Date.now() - hours * 3_600_000).toISOString(),
 });
 export async function listMyOrders(): Promise<BookOrder[] | null> {
   return [];
 }
+export async function getOrderByLink(): Promise<BookOrder | null> {
+  return sampleOrder(1004, "placed", 0);
+}
 export async function listBookOrders() {
-  return [sampleOrder(1003, "placed", 2), sampleOrder(1002, "confirmed", 20), sampleOrder(1001, "delivered", 90)].map((o) => ({ ...o, email: "ayesha@example.com", sameScreenshot: false }));
+  return [sampleOrder(1003, "placed", 2), sampleOrder(1002, "confirmed", 20), sampleOrder(1001, "delivered", 90)].map((o) => ({ ...o, email: "ayesha@example.com", hasAccount: o.number !== 1002, sameScreenshot: false }));
 }
 
 /* ======================= admin ======================= */
@@ -340,8 +343,9 @@ export async function getAdminStats(days: number | null = 30, round: number | nu
       unpaid: 0,
       rejected: db.students.filter((s) => s.status === "rejected").length,
       revenue: revenue + 212 * db.settings.price + 10000,
-      bookRevenue: 10000,
-      booksSold: 2,
+      bookRevenue: 7500,
+      booksSold: 1,
+      singleBooksSold: 1,
       booksToCheck: 1,
       approvalsToday: 5,
       approvalsWeek: 31,

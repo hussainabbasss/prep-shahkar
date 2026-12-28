@@ -13,7 +13,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Your registration details:</strong> name, email, phone, city, school or college, target program and test round, and a referral code if you use one. We use them to run your account and contact you.</li>
         <li><strong>Your payments:</strong> the method, amount, transaction ID and screenshot, so we can check that your payment arrived. A screenshot may show your account name or number, so you can cover anything we don&apos;t need.</li>
-        <li><strong>Book orders:</strong> the name, phone number, delivery address and courier note you give us, to deliver your books.</li>
+        <li><strong>Book orders:</strong> the name, email, phone number, delivery address, courier note and payment details you give us, to check your payment, deliver your books and update you. We keep these even if you order without an account. Anyone with your order&apos;s private link can see its status, your name and city.</li>
         <li><strong>Your practice:</strong> your tests, answers, scores and time spent, to show your results and progress. We also use answers from all students to find questions that need fixing.</li>
         <li><strong>Your messages:</strong> feedback, question reports and emails you send us, with anything you attach, so we can reply.</li>
         <li><strong>Your logins:</strong> the device type, IP address and time, to enforce the device limit and protect your account.</li>
@@ -44,7 +44,7 @@ export default function PrivacyPage() {
       <p>We keep your account, results and payment records after your access ends, so they&apos;re there if you come back. You can ask us to delete them at any time.</p>
 
       <h2>Your choices</h2>
-      <p>Email <ContactLink /> from the address on your account to:</p>
+      <p>Email <ContactLink /> from the address on your account or book order to:</p>
       <ul>
         <li>get a copy of the information we hold about you</li>
         <li>correct something that&apos;s wrong</li>

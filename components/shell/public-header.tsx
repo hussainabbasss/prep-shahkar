@@ -17,6 +17,8 @@ const links = [
   { id: "faq", label: "FAQ" },
 ];
 
+const shop = { href: "/study-material", label: "Study material" };
+
 /**
  * Public navbar: sticky; gains a border and blur once the page scrolls.
  * On the landing page it highlights the section you're reading (a pill slides between links)
@@ -111,6 +113,16 @@ export function PublicHeader() {
               {l.label}
             </Link>
           ))}
+          <Link
+            href={shop.href}
+            aria-current={pathname === shop.href ? "page" : undefined}
+            className={cn(
+              "relative rounded-full px-4 py-2 text-body-sm font-semibold whitespace-nowrap transition-colors duration-200",
+              pathname === shop.href ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {shop.label}
+          </Link>
         </nav>
 
         <div className="flex items-center justify-end gap-1 sm:gap-2">
@@ -159,9 +171,21 @@ export function PublicHeader() {
               </Link>
             ))}
             <Link
+              href={shop.href}
+              onClick={() => setOpen(false)}
+              aria-current={pathname === shop.href ? "page" : undefined}
+              style={{ animationDelay: `${60 + links.length * 50}ms` }}
+              className={cn(
+                "flex h-12 items-center rounded-md px-3 text-body font-semibold transition-colors hover:bg-muted motion-safe:animate-enter",
+                pathname === shop.href && "bg-secondary text-secondary-foreground",
+              )}
+            >
+              {shop.label}
+            </Link>
+            <Link
               href="/login"
               onClick={() => setOpen(false)}
-              style={{ animationDelay: `${60 + links.length * 50}ms` }}
+              style={{ animationDelay: `${60 + (links.length + 1) * 50}ms` }}
               className="flex h-12 items-center rounded-md px-3 text-body font-semibold hover:bg-muted motion-safe:animate-enter"
             >
               Log in

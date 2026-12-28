@@ -43,7 +43,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           <StatCard label="Approved students" value={t.approved} hint={`${t.approvalsToday} approved today, ${t.approvalsWeek} this week`} />
           <StatCard label="Pending approvals" value={t.pending} hint={t.unpaid ? `Payments to check. ${t.unpaid} more registered but not paid` : "Payments to check"} />
           <StatCard className="max-lg:col-span-2" label="Revenue" value={formatMoney(t.revenue)} hint={`${formatMoney(t.revenue - t.bookRevenue)} from access, ${formatMoney(t.bookRevenue)} from books, ${period}`} />
-          <StatCard label="Book sets sold" value={t.booksSold} hint={`Paid orders, ${period}${t.booksToCheck ? `. ${t.booksToCheck} more to check` : ""}`} />
+          <StatCard label="Book sets sold" value={t.booksSold} hint={`All three together, ${period}. ${t.singleBooksSold} single ${t.singleBooksSold === 1 ? "book" : "books"} sold${t.booksToCheck ? `. ${t.booksToCheck} more to check` : ""}`} />
           <StatCard label="Rejected" value={t.rejected} hint="Waiting for resubmission" />
           <StatCard label="Active (7 days)" value={t.active7d} hint="Logged in this week" />
           <StatCard label="Attempts today" value={t.attemptsToday} />
