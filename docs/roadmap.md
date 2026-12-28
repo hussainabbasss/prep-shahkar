@@ -216,7 +216,7 @@ flowchart LR
 - [ ] Secrets only in Vercel environment variables; the service-role key never reaches the browser
 - [x] Security headers (CSP, HSTS, frame-ancestors, referrer policy)
 - [ ] Database backups on (Supabase point-in-time recovery) and a restore tested once
-- [ ] Privacy page lists what is stored (payment screenshots, IPs for device limits) and how long it's kept
+- [x] Privacy page lists what is stored (payment screenshots, IPs for device limits) and how long it's kept
 
 ### Done when
 - [ ] A self-review against the OWASP Top 10 finds nothing open

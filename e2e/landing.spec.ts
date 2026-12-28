@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { watchErrors } from "./helpers";
+import { noHorizontalScroll, watchErrors } from "./helpers";
 
 test.describe("landing page", () => {
   test("header links scroll to their section and highlight it", async ({ page }) => {
@@ -70,4 +70,17 @@ test.describe("landing page", () => {
     await page.getByRole("menuitemradio", { name: "Dark" }).click();
     await expect(page.locator("html")).toHaveClass(/dark/);
   });
+});
+
+test("terms and privacy are final, and the terms follow the settings", async ({ page }) => {
+  for (const path of ["/terms", "/privacy"]) {
+    await page.goto(path);
+    await expect(page.getByText(/draft for review|placeholder/i)).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "support@shahkar.store" }).first()).toHaveAttribute("href", "mailto:support@shahkar.store");
+    await noHorizontalScroll(page);
+  }
+  await page.goto("/terms");
+  await expect(page.getByText(/lasts \d+ months?\./)).toBeVisible();
+  await expect(page.getByText(/up to \d+ devices? at a time/)).toBeVisible();
+  await expect(page.getByText(/within 7 days of delivery/)).toBeVisible();
 });
