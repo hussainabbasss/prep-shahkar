@@ -42,7 +42,7 @@ export async function registerStudent(form: FormData): Promise<{ ok: true; email
   if (v.referral && !(await findReferralCode(v.referral))) return fail("We don't recognise that code. Check it, or leave this empty.", "referral");
 
   if (isMock) return { ok: true, emailed: false }; // checked, but not saved
-  const { paymentAccounts, price } = await getSettings();
+  const { paymentAccounts, price, accessMonths } = await getSettings();
   if (!paymentAccounts.length) return fail("Registration isn't open yet. Please check back soon.");
   if (!(await allow(`register:${await clientIp()}`, 30, 3600))) return fail("Too many registrations from this connection. Try again in an hour.");
 
@@ -63,7 +63,7 @@ export async function registerStudent(form: FormData): Promise<{ ok: true; email
     console.error("registration failed:", error.code, error.message);
     return fail("We couldn't create your account. Try again in a minute.");
   }
-  const [email] = await Promise.all([sendPayLink(v.email, v.fullName, price, paymentAccounts), linkVisitor(admin, data.user.id)]);
+  const [email] = await Promise.all([sendPayLink(v.email, v.fullName, { price, months: accessMonths, accounts: paymentAccounts }), linkVisitor(admin, data.user.id)]);
   return { ok: true, emailed: email === "sent" };
 }
 
@@ -102,7 +102,7 @@ export async function sendPayment(form: FormData): Promise<ActionResult> {
   if (!saved.ok) return saved;
   const { error } = await admin.from("profiles").update({ status: "pending" }).eq("id", account.profile.id).neq("status", "suspended");
   if (error) return fail("Your payment was saved, but we couldn't update your account. Contact us.");
-  if (first) await sendReceived(account.profile.email, account.profile.fullName);
+  if (first) await sendReceived(account.profile.email, account.profile.fullName, (await getSettings()).price);
   return { ok: true };
 }
 

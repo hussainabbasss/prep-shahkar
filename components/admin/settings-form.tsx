@@ -141,7 +141,7 @@ export function SettingsForm({ settings, referrals, admins, me, emailOn }: { set
           <ReferralCodes codes={referrals} />
         </Section>
 
-        <Section id="emails" title="Email templates" description={`Variables: {name}, {expiry}, {reason}.${emailOn ? "" : " Email isn't set up yet, so these aren't being sent."}`}>
+        <Section id="emails" title="Email templates" description={`Variables: {name}, {expiry}, {reason}. The logo, button and a box with the access date or reason are added for you.${emailOn ? "" : " Email isn't set up yet, so these aren't being sent."}`}>
           <Tabs value={tpl} onValueChange={(v) => setTpl(v as "approval" | "rejection")}>
             <TabsList className="h-11">
               <TabsTrigger value="approval" className="h-9 px-4">Approval</TabsTrigger>

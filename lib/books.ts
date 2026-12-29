@@ -52,7 +52,7 @@ export const stepLabels: Record<OrderStatus, string> = {
 export const isActive = (o: Pick<BookOrder, "status">) => o.status !== "delivered" && o.status !== "cancelled";
 
 /** The same words in the bell and in emails. */
-export function orderUpdate(o: { number: number; status: OrderStatus; summary?: string; courier?: string | null; tracking?: string | null; message?: string | null }) {
+export function orderUpdate(o: { number: number; status: OrderStatus; courier?: string | null; tracking?: string | null; message?: string | null }) {
   const n = `#${o.number}`;
   const text = {
     placed: [`We got your book order ${n}`, "We're checking your payment now. We'll let you know once it's confirmed."],
@@ -63,5 +63,5 @@ export function orderUpdate(o: { number: number; status: OrderStatus; summary?: 
     cancelled: [`Order ${n} was cancelled`, "Your order was cancelled."],
   }[o.status];
   const courier = o.status === "shipped" ? [o.courier && `Courier: ${o.courier}`, o.tracking && `Tracking number: ${o.tracking}`].filter(Boolean).join("\n") : "";
-  return { title: text[0], body: [text[1], o.summary, courier, o.message].filter(Boolean).join("\n\n") };
+  return { title: text[0], body: [text[1], courier, o.message].filter(Boolean).join("\n\n") };
 }

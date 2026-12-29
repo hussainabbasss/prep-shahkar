@@ -1,14 +1,10 @@
 import "server-only";
 
+import { inboxAddress, renderEmail } from "@/lib/email-template";
 import { site } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * The support inbox. Resend receives the mail; we copy it here because Resend only keeps it for 30 days.
- * The live site reads the support address. Any other copy (dev, local) reads its own, so tests never touch real mail.
- */
-const isLive = () => !process.env.SITE_URL || new URL(process.env.SITE_URL).hostname === site.domain;
-export const inboxAddress = () => (isLive() ? site.supportEmail : `dev-${site.supportEmail}`);
+/** The support inbox. Resend receives the mail; we copy it here because Resend only keeps it for 30 days. */
 
 async function resend(path: string, init: RequestInit = {}) {
   const res = await fetch(`${process.env.RESEND_BASE_URL ?? "https://api.resend.com"}${path}`, {
@@ -85,15 +81,13 @@ export async function syncMail(): Promise<boolean> {
   }
 }
 
-const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
 /** Sends a reply from the support address, in the same thread. Returns Resend's id. */
 export async function sendReply(to: string, subject: string, body: string, messageIds: string[]): Promise<string> {
   const { id } = await resend("/emails", {
     method: "POST",
     body: JSON.stringify({
       from: `${site.name} <${inboxAddress()}>`, to, subject, text: body,
-      html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:24px;color:#0E1A2B">${escape(body).replaceAll("\n", "<br>")}</div>`,
+      html: renderEmail({ body }),
       ...(messageIds.length && { headers: { "In-Reply-To": messageIds.at(-1), References: messageIds.join(" ") } }),
     }),
   });

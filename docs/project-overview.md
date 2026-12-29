@@ -24,7 +24,7 @@ Shahkar Prep is a paid web platform for students preparing for the IBA Karachi u
 | Bulk upload parsing | **SheetJS (`xlsx`)** for .xlsx, **Papa Parse** for .csv | Admins upload Excel or CSV |
 | PDF export | **@react-pdf/renderer** (server-side route) | Builds PDFs from React components; maths pre-rendered (see §11) |
 | Charts (stats) | **Recharts** | Admin stats and student progress charts |
-| Email | **Resend** + **React Email** | Transactional emails (approval, rejection) |
+| Email | **Resend** | Transactional emails (approval, rejection) |
 | Server state | **TanStack Query** (client-side where needed) | Caching for dashboards and test state |
 | Hosting | **Vercel** | Native Next.js hosting, custom subdomain |
 | Monitoring | **Sentry** (free tier) | Catch errors during exam sessions |
@@ -430,7 +430,9 @@ Useful **views / functions:**
 
 ---
 
-## 10. Emails (Resend + React Email)
+## 10. Emails (Resend)
+
+Every email uses one design, in `lib/email-template.ts`: the logo on navy, then a title, message and button, then a box with the details that matter (payment accounts, order, access date), then contact details. Replies to any email go to the support address and show on `/admin/mail`.
 
 | Trigger | Email |
 | --- | --- |
@@ -438,7 +440,10 @@ Useful **views / functions:**
 | First payment sent | "We've got your payment": we're checking it |
 | Payment approved | "You're in — log in to Shahkar Prep" with login link and access expiry |
 | Payment rejected | Reason + link to `/resubmit` |
-| Password reset | Supabase Auth email (custom template) |
+| Password reset | Link that works for 1 hour |
+| Book order placed or updated | Books, total, status, courier and tracking number, with a link to follow it |
+| Payment reminder (sent by an admin) | Same details as "Finish your registration" |
+| Reply from `/admin/mail` | The admin's message |
 | Access expiring soon (optional) | 7 days before `access_expires_at` |
 
 Sender: `no-reply@shahkar.store` (domain verified in Resend).

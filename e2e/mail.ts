@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 export const MAIL_FILE = "e2e/.auth/mail.jsonl";
-type Mail = { from: string; to: string; subject: string; html: string; text: string; headers?: Record<string, string> };
+type Mail = { from: string; to: string; subject: string; html: string; text: string; reply_to?: string; headers?: Record<string, string> };
 export const INBOX_FILE = "e2e/.auth/inbox.json";
 export const readInbox = () => JSON.parse(readFileSync(INBOX_FILE, "utf8")) as { id: string }[];
 /** Puts an email in the stand-in for Resend's inbox, newest first like the real one. */

@@ -108,9 +108,9 @@ export async function updateOrder(orderId: string, change: z.input<typeof orderC
     if (error?.code === "23505") return no("This order's transaction ID has been used on another order since it was cancelled.");
     if (error) return failed(error);
     if (!changed || !emailIsOn()) return { ok: true, changed, email: "off" };
-    const { data } = await db.from("book_orders").select("number, full_name, email, user_id, student:profiles!book_orders_user_id_fkey(email)").eq("id", orderId).single();
+    const { data } = await db.from("book_orders").select("number, items, price, full_name, email, user_id, student:profiles!book_orders_user_id_fkey(email)").eq("id", orderId).single();
     const to = data?.email ?? (data?.student as unknown as { email: string } | null)?.email;
-    return { ok: true, changed, email: to ? await sendOrderUpdate(to, data!.full_name, { number: data!.number, status: p.data.status, courier: p.data.courier, tracking: p.data.trackingNumber, message: p.data.message }, data!.user_id ? "/app/books" : `/order/${orderId}`) : "failed" };
+    return { ok: true, changed, email: to ? await sendOrderUpdate(to, data!.full_name, { number: data!.number, status: p.data.status, items: data!.items, price: data!.price, courier: p.data.courier, tracking: p.data.trackingNumber, message: p.data.message }, data!.user_id ? "/app/books" : `/order/${orderId}`) : "failed" };
   });
 }
 
@@ -159,7 +159,7 @@ export async function remindUnpaid(): Promise<Result<{ sent: number; skipped: nu
     let sent = 0;
     for (let i = 0; i < due.length; i += 100) {
       const group = due.slice(i, i + 100);
-      if ((await sendPayReminders(group.map((s) => ({ email: s.email, name: s.fullName })), price, accessMonths, paymentAccounts)) !== "sent") break;
+      if ((await sendPayReminders(group.map((s) => ({ email: s.email, name: s.fullName })), { price, months: accessMonths, accounts: paymentAccounts })) !== "sent") break;
       sent += group.length;
       const { error } = await db.from("audit_log").insert(group.map((s) => ({ actor_id: me, action: "student.payment_reminder", entity: "profile", entity_id: s.id, before: null, after: { name: s.fullName } })));
       if (error) console.error("audit log failed: student.payment_reminder", error.message);

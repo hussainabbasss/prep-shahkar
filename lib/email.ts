@@ -1,10 +1,11 @@
 import "server-only";
 
-import { orderUpdate } from "@/lib/books";
+import { orderName, orderUpdate, stepLabels } from "@/lib/books";
 import { getSettings } from "@/lib/data";
+import { inboxAddress, renderEmail, renderText, type EmailContent } from "@/lib/email-template";
 import { formatDate, formatMoney } from "@/lib/format";
-import { site } from "@/lib/site";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { BookId, OrderStatus } from "@/lib/types";
 
 /**
  * Emails through Resend. Off until RESEND_API_KEY and EMAIL_FROM are set; callers get "off" back so the
@@ -12,27 +13,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
  */
 export type EmailResult = "sent" | "off" | "failed";
 export const emailIsOn = () => !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
-const siteUrl = () => (process.env.SITE_URL ?? `https://${site.domain}`).replace(/\/$/, "");
-const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-type Mail = { to: string; subject: string; body: string; button?: { label: string; path: string } };
-
-/** Always light (styling.md §12). Tables and inline styles because email apps ignore most CSS. */
-export function renderEmail({ subject, body, button }: Omit<Mail, "to">) {
-  const paragraphs = body.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 16px;font-size:16px;line-height:26px;color:#2B3A4E">${escape(p).replaceAll("\n", "<br>")}</p>`).join("");
-  const link = button && `<a href="${escape(siteUrl() + button.path)}" style="display:inline-block;background:#13315C;color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;padding:13px 22px;border-radius:10px">${escape(button.label)}</a>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"><title>${escape(subject)}</title></head>
-<body style="margin:0;background:#F7F8FA;font-family:'Plus Jakarta Sans',-apple-system,'Segoe UI',Roboto,Arial,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #E3E7ED;border-radius:14px">
-<tr><td style="padding:22px 28px;border-bottom:1px solid #E3E7ED;font-size:19px;font-weight:800;color:#13315C">Shahkar <span style="font-weight:500">Prep</span></td></tr>
-<tr><td style="padding:28px"><h1 style="margin:0 0 18px;font-size:22px;line-height:30px;color:#0E1A2B">${escape(subject)}</h1>${paragraphs}${link ?? ""}</td></tr></table>
-<p style="font-size:13px;line-height:20px;color:#5A6778;margin:18px 0 0">Shahkar Prep · Not affiliated with IBA Karachi</p></td></tr></table></body></html>`;
-}
-
-const toMessage = (mail: Mail) => ({
-  from: process.env.EMAIL_FROM, to: mail.to, subject: mail.subject, html: renderEmail(mail),
-  text: mail.body + (mail.button ? `\n\n${mail.button.label}: ${siteUrl()}${mail.button.path}` : ""),
+type Mail = EmailContent & { to: string; subject: string };
+/** Replies go to the support inbox, so they show up on the Mail page. */
+const toMessage = ({ to, subject, ...content }: Mail) => ({
+  from: process.env.EMAIL_FROM, reply_to: inboxAddress(), to, subject,
+  html: renderEmail({ title: subject, ...content }), text: renderText(content),
 });
 
 /** One email, or up to 100 different ones in a single request (all of them go out, or none). */
@@ -62,39 +48,64 @@ export async function sendDecision(to: string, v: { name: string; approved: bool
   if (!emailIsOn()) return "off";
   const t = (await getSettings()).emailTemplates[v.approved ? "approval" : "rejection"];
   const values = { name: firstName(v.name), expiry: formatDate(v.expiry), reason: v.reason ?? "" };
-  return send({
-    to, subject: fill(t.subject, values), body: fill(t.body, values),
-    button: v.approved ? { label: "Log in", path: "/login" } : { label: "Resubmit payment", path: "/resubmit" },
-  });
+  // Wording saved in Settings may already include these, so they aren't said twice.
+  const told = (key: string) => (t.subject + t.body).includes(`{${key}}`);
+  const content = v.approved
+    ? { button: { label: "Log in", path: "/login" }, info: { title: "Your access", rows: [{ label: "Email", value: to }, ...(told("expiry") ? [] : [{ label: "Access until", value: values.expiry }])] } }
+    : { button: { label: "Send payment again", path: "/resubmit" }, ...(!told("reason") && { info: { title: "What went wrong", rows: [{ label: "Reason", value: values.reason }] } }) };
+  return send({ to, subject: fill(t.subject, values), body: fill(t.body, values), ...content });
 }
 
 type Accounts = { method: string; title: string; number: string }[];
-const accountLines = (accounts: Accounts) => accounts.map((a) => `${a.method}: ${a.number} (${a.title})`).join("\n");
+type Fee = { price: number; months: number; accounts: Accounts };
+const howToPay = ({ price, months, accounts }: Fee) => ({
+  button: { label: "Upload payment screenshot", path: "/pay" },
+  info: {
+    title: "Payment details",
+    rows: [{ label: "Amount", value: formatMoney(price), big: true }, ...accounts.map((a) => ({ label: a.method, value: a.number, note: a.title })), { label: "Access", value: `${months} months` }],
+  },
+});
+const anyAccount = (accounts: Accounts) => (accounts.length > 1 ? "any account below" : "the account below");
 
 /** A friendly nudge for students who registered but haven't paid. At most 100 at a time. */
-export const sendPayReminders = (people: { email: string; name: string }[], price: number, months: number, accounts: Accounts) => send(people.map((p) => ({
+export const sendPayReminders = (people: { email: string; name: string }[], fee: Fee) => send(people.map((p) => ({
   to: p.email, subject: "Your Shahkar Prep account is waiting for you",
-  body: `Hi ${firstName(p.name)},\n\nThank you for registering with Shahkar Prep. We're really glad you're here. Your account is ready, and there's just one step left before you can start practising.\n\nSend ${formatMoney(price)} to any of these accounts. It covers everything for ${months} months:\n\n${accountLines(accounts)}\n\nThen use the button below to upload a screenshot of your payment with the transaction ID. You may need to log in first. We'll check it and open your account, usually within a few hours.\n\nAlready paid? Just upload your screenshot and we'll take it from there.\n\nWe're rooting for you. All the best with your preparation!\n\nThe Shahkar Prep team`,
-  button: { label: "Upload your payment screenshot", path: "/pay" },
+  body: `Hi ${firstName(p.name)},\n\nThank you for registering with Shahkar Prep. We're really glad you're here. Your account is ready, and there's just one step left before you can start practising.\n\nSend the fee to ${anyAccount(fee.accounts)}, then upload a screenshot of your payment with the transaction ID. We'll check it and open your account, usually within a few hours.\n\nWe're rooting for you!\n\nThe Shahkar Prep team`,
+  ...howToPay(fee), after: "Already paid? Just upload your screenshot and we'll take it from there.",
 })));
 
 /** Sent when someone registers, so they can pay later. */
-export const sendPayLink = (to: string, name: string, price: number, accounts: Accounts) => send({
-  to, subject: "Finish your registration: pay to unlock your account",
-  body: `Hi ${firstName(name)},\n\nYour Shahkar Prep account is ready. To unlock it, send ${formatMoney(price)} to any of these accounts:\n\n${accountLines(accounts)}\n\nThen use the button below to add your transaction ID and a screenshot of your payment. You may need to log in first. We check every payment by hand, usually within a few hours.`,
-  button: { label: "Upload your payment screenshot", path: "/pay" },
+export const sendPayLink = (to: string, name: string, fee: Fee) => send({
+  to, subject: "Finish your registration: pay to unlock your account", title: "One step left to unlock your account",
+  body: `Hi ${firstName(name)},\n\nYour Shahkar Prep account is ready. Send the fee to ${anyAccount(fee.accounts)}, then upload a screenshot of your payment with the transaction ID. You may need to log in first.\n\nWe check every payment by hand, usually within a few hours.`,
+  ...howToPay(fee), after: "Already paid? Just upload your screenshot and we'll take it from there.",
 });
 
-export const sendReceived = (to: string, name: string) => send({
+export const sendReceived = (to: string, name: string, price: number) => send({
   to, subject: "We've got your payment",
   body: `Hi ${firstName(name)},\n\nThanks for sending your payment. We're checking it now, usually within a few hours. We'll email you as soon as it's approved.`,
   button: { label: "Check your status", path: "/pending" },
+  info: { title: "Your payment", rows: [{ label: "Amount", value: formatMoney(price), big: true }, { label: "Status", value: "Being checked" }] },
 });
 
+type Order = { number: number; status: OrderStatus; items: BookId[]; price: number; courier?: string | null; tracking?: string | null; message?: string | null };
 /** `path` is where they follow it: My books, or the order's own page for buyers without an account. */
-export const sendOrderUpdate = (to: string, name: string, order: Parameters<typeof orderUpdate>[0], path: string) => {
-  const { title, body } = orderUpdate(order);
-  return send({ to, subject: title, body: `Hi ${firstName(name)},\n\n${body}`, button: { label: "Track your order", path } });
+export const sendOrderUpdate = (to: string, name: string, order: Order, path: string) => {
+  // The books, price and courier go in the box, so the message leaves them out.
+  const { title, body } = orderUpdate({ number: order.number, status: order.status, message: order.message });
+  return send({
+    to, subject: title, body: `Hi ${firstName(name)},\n\n${body}`, button: { label: "Track your order", path },
+    info: {
+      title: `Order #${order.number}`,
+      rows: [
+        { label: "Books", value: orderName(order.items) },
+        { label: "Total", value: formatMoney(order.price), note: "Delivery included", big: true },
+        { label: "Status", value: order.status === "placed" ? "Checking payment" : stepLabels[order.status] },
+        ...(order.courier ? [{ label: "Courier", value: order.courier }] : []),
+        ...(order.tracking ? [{ label: "Tracking number", value: order.tracking }] : []),
+      ],
+    },
+  });
 };
 
 export async function sendPasswordReset(to: string): Promise<EmailResult> {
@@ -103,7 +114,8 @@ export async function sendPasswordReset(to: string): Promise<EmailResult> {
   if (error) return "failed";
   return send({
     to, subject: "Reset your password",
-    body: "Someone asked to reset the password for your Shahkar Prep account. Use the button below to choose a new one. The link works for 1 hour.\n\nIf this wasn't you, ignore this email. Your password stays the same.",
+    body: "Someone asked to reset the password for your Shahkar Prep account. Use the button below to choose a new one.\n\nIf this wasn't you, ignore this email. Your password stays the same.",
     button: { label: "Choose a new password", path: `/reset-password?token=${data.properties.hashed_token}` },
+    info: { title: "About this link", rows: [{ label: "Account", value: to }, { label: "Works for", value: "1 hour" }] },
   });
 }

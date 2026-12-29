@@ -268,7 +268,8 @@ test("anyone can buy one book without an account, then follow it by link", async
   await snap(page, "order-guest");
   const [first] = mailTo(email);
   expect(first.subject).toBe(`We got your book order #${saved!.number}`);
-  expect(first.text).toContain("IBA Mock Test: Rs 1,000");
+  expect(first.text).toContain("Books: IBA Mock Test\nTotal: Rs 1,000 (Delivery included)\nStatus: Checking payment");
+  expect(first.html).toContain("/brand/email-logo.png");
   expect(first.text).toContain(`/order/${saved!.id}`);
 
   const office = await browser.newContext({ storageState: "e2e/.auth/admin.json", viewport: { width: 1280, height: 800 } });
@@ -329,7 +330,7 @@ test("visitors' orders are private, need a way to reach them, and count as sales
   expect((await db.from("book_orders").insert(guest({ email: "a@example.com", items: ["calculator"] }))).error?.code).toBe("23514");
   const office = await browser.newContext({ storageState: "e2e/.auth/admin.json" });
   const admin = await office.newPage();
-  const singles = async () => { await admin.goto("/admin?range=all"); return Number(/(\d+) single book/.exec(await admin.locator("main").innerText())![1]); };
+  const singles = async () => { await admin.goto("/admin?range=all"); return Number(/(\d+) single book/.exec(await admin.getByText(/\d+ single book/).first().innerText())![1]); };
   const before = await singles();
   const saved = must(await db.from("book_orders").insert(guest({ email: "a@example.com", items: ["maths"], price: 2500, status: "confirmed" })).select("id").single())!;
   const someone = await signedIn(await createAccount("books-nosy", approved()));

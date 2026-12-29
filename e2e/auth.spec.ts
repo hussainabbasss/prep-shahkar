@@ -106,6 +106,10 @@ test("register, pay later, get rejected, resubmit, get approved, log in", async 
   const [mail] = mailTo(email);
   expect(mail.subject).toBe("Finish your registration: pay to unlock your account");
   expect(mail.text).toContain("JazzCash: 0300 0000000");
+  expect(mail.reply_to).toBe("dev-support@prep.shahkar.store");
+  // The logo in the email has to exist, or everyone sees a broken picture.
+  const logo = await page.request.get(mail.html.match(/<img src="([^"]+)"/)![1]);
+  expect(logo.headers()["content-type"]).toBe("image/png");
 
   // The app stays closed, and an admin sees who hasn't paid.
   for (const path of ["/app", "/pending"]) {

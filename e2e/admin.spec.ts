@@ -32,6 +32,7 @@ test("approve and reject payments, with emails", async ({ page }) => {
   expect(p!.status).toBe("approved");
   expect((new Date(p!.access_expires_at).getTime() - Date.now()) / 86_400_000).toBeGreaterThan(178);
   expect(mailTo(yes.email)[0].text).toContain("Hi Yes,");
+  expect(mailTo(yes.email)[0].text).toMatch(/Access until: \d+ \w+ \d{4}/);
   await page.goto("/admin/payments");
 
   await page.getByRole("table").getByRole("button", { name: new RegExp(no.email) }).click();
@@ -42,7 +43,7 @@ test("approve and reject payments, with emails", async ({ page }) => {
   await reject.getByLabel("Reason shown to the student").fill("The screenshot is <unreadable>.");
   await reject.getByRole("button", { name: "Reject payment" }).click();
   await expect(page.getByText("Rejected No Person")).toBeVisible();
-  expect(mailTo(no.email)[0].text).toContain("The screenshot is <unreadable>.");
+  expect(mailTo(no.email)[0].text).toContain("Reason: The screenshot is <unreadable>.");
   expect(mailTo(no.email)[0].html).not.toContain("<unreadable>");
   await page.goto("/admin/audit-log");
   await expect(page.getByText(/No Person/).filter({ visible: true }).first()).toBeVisible();

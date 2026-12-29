@@ -6,10 +6,9 @@ import type { Result } from "@/lib/actions/result";
 import { getAccount } from "@/lib/auth/account";
 import { isMock } from "@/lib/auth/mock-flag";
 import { fail, readImage, saveWithScreenshot, transactionUsed } from "@/lib/auth/payment";
-import { itemsOf, orderName, priceOf } from "@/lib/books";
+import { itemsOf, priceOf } from "@/lib/books";
 import { getSettings } from "@/lib/data";
 import { sendOrderUpdate } from "@/lib/email";
-import { formatMoney } from "@/lib/format";
 import { allow, clientIp } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { screenshotSchema } from "@/lib/validation/account";
@@ -48,6 +47,6 @@ export async function orderBooks(form: FormData): Promise<Result<{ path: string 
   }, shot);
   if (!saved.ok) return saved;
   const { data } = await admin.from("book_orders").select("number").eq("id", id).single();
-  if (data) await sendOrderUpdate(v.email ?? student!.email, v.fullName, { number: data.number, status: "placed", summary: `${orderName(items)}: ${formatMoney(price)}, delivery included.` }, path);
+  if (data) await sendOrderUpdate(v.email ?? student!.email, v.fullName, { number: data.number, status: "placed", items, price }, path);
   return { ok: true, path };
 }

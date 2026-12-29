@@ -5,7 +5,8 @@ import { InlineAlert } from "@/components/product/feedback";
 import { PageHeader } from "@/components/product/page-header";
 import { isMock } from "@/lib/auth/mock-flag";
 import { listMail, MAIL_LIMIT } from "@/lib/data";
-import { inboxAddress, syncMail } from "@/lib/support-mail";
+import { inboxAddress } from "@/lib/email-template";
+import { syncMail } from "@/lib/support-mail";
 
 export const metadata: Metadata = { title: "Mail" };
 

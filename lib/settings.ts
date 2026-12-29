@@ -15,11 +15,11 @@ export const defaultSettings: Settings = {
   emailTemplates: {
     approval: {
       subject: "You're in. Log in to Shahkar Prep",
-      body: "Hi {name},\n\nYour payment has been verified. You can now log in and start practising.\n\nYour access runs until {expiry}.\n\nGood luck with your preparation.",
+      body: "Hi {name},\n\nYour payment has been verified. You can now log in and start practising.\n\nGood luck with your preparation.",
     },
     rejection: {
       subject: "We couldn't verify your payment",
-      body: "Hi {name},\n\nWe couldn't verify your payment for this reason:\n\n{reason}\n\nYou can send your payment details again using the link below.",
+      body: "Hi {name},\n\nWe couldn't verify your payment this time. The reason is below.\n\nYou can send your payment details again using the button.",
     },
   },
 };
