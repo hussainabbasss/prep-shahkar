@@ -338,3 +338,57 @@ test("visitors' orders are private, need a way to reach them, and count as sales
   expect(await singles()).toBeGreaterThan(before);
   await office.close();
 });
+
+test("email students about the books: test copy, once a week, and an opt-out that works", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const fan = await createAccount("offer-fan", { ...approved(), full_name: "Offer Fan" }), late = await createAccount("offer-late", { full_name: "Late Fan" });
+  const buyer = await createAccount("offer-buyer", approved()), blocked = await createAccount("offer-blocked", { ...approved(), status: "suspended" });
+  must(await db.from("book_orders").insert(order(buyer)));
+  const offers = (a: { email: string }) => mailTo(a.email).filter((m) => m.subject === "Our IBA books are here");
+  const office = await browser.newContext({ storageState: "e2e/.auth/admin.json", viewport: { width: 1280, height: 800 } }), admin = await office.newPage();
+  const watch = watchErrors(admin);
+  await admin.goto("/admin/orders");
+  await admin.getByRole("button", { name: "Email students about books" }).click();
+  const dialog = admin.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: /^Email \d+ students? about the books\?$/ })).toBeVisible();
+  await expect(dialog.frameLocator("iframe").getByRole("heading", { name: "The test is on paper. Now your prep is too." })).toBeVisible();
+  if (process.env.SHOTS) await admin.screenshot({ path: `${process.env.SHOTS}-offer.png` });
+
+  await dialog.getByRole("button", { name: "Send me a test" }).click();
+  await expect(admin.getByText(/^Test sent to /)).toBeVisible();
+  expect(offers(fan)).toHaveLength(0);
+
+  await dialog.getByRole("button", { name: /^Send to \d+ students?$/ }).click();
+  await expect(admin.getByText(/^Books email sent to \d+ students?$/)).toBeVisible();
+  expect([fan, late, buyer, blocked].map((a) => offers(a).length)).toEqual([1, 1, 0, 0]);
+  const [mail] = offers(fan);
+  expect(mail.text).toContain("Hi Offer,");
+  expect(mail.text).toContain("All three books: Rs 5,000 (Delivery included)");
+  expect(mail.html).toMatch(/href="[^"]+\/study-material"/);
+  const pictures = [...mail.html.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1]);
+  expect(pictures).toHaveLength(5);
+  for (const src of pictures) expect((await admin.request.get(src)).headers()["content-type"]).toMatch(/^image\/(png|jpeg)$/);
+
+  // Opening the link changes nothing, because email apps open links by themselves. A changed link is refused.
+  const link = mail.text.match(/http\S+\/unsubscribe\?\S+/)![0], visitor = await (await browser.newContext()).newPage();
+  const optedOut = async () => (await db.from("audit_log").select("id").eq("action", "student.offers_off").eq("entity_id", fan.id)).data!.length;
+  await visitor.goto(link.replace(fan.id, late.id));
+  await expect(visitor.getByRole("heading", { name: "This link didn't work" })).toBeVisible();
+  await visitor.goto(link);
+  await expect(visitor.getByRole("button", { name: "Stop offers" })).toBeVisible();
+  expect(await optedOut()).toBe(0);
+  await visitor.getByRole("button", { name: "Stop offers" }).click();
+  await expect(visitor.getByRole("heading", { name: "You won't get any more offers" })).toBeVisible();
+  expect(await optedOut()).toBe(1);
+  // The button in email apps does the same, and doing it twice is fine.
+  expect((await visitor.request.post(mail.headers!["List-Unsubscribe"].slice(1, -1), { form: { "List-Unsubscribe": "One-Click" } })).status()).toBe(200);
+  expect(await optedOut()).toBe(1);
+
+  await admin.reload();
+  await admin.getByRole("button", { name: "Email students about books" }).click();
+  await expect(dialog.getByText(/emailed in the last 7 days.*opted out/)).toBeVisible();
+  await admin.goto("/admin/audit-log");
+  await expect(admin.getByText("Offer Fan stopped email offers").first()).toBeVisible();
+  watch.expectNone();
+  await office.close();
+});

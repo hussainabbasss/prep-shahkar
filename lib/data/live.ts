@@ -675,6 +675,8 @@ function summary(e: Row): string {
     "student.extend": `Extended access for ${b.name}`,
     "student.program": `Changed the target program of ${b.name} to ${a.target_program}`,
     "student.payment_reminder": `Sent a payment reminder to ${a.name}`,
+    "student.books_email": `Emailed ${a.name} about the books`,
+    "student.offers_off": `${a.name} stopped email offers`,
     "book_order.update": `Updated order ${a.name}${a.status !== b.status ? ` to ${a.status}` : ""}`,
     "mail.reply": `Replied to an email from ${a.to}`,
     "student.device": `Signed out a device of ${b.name}`,

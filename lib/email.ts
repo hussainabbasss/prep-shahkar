@@ -1,11 +1,12 @@
 import "server-only";
 
-import { orderName, orderUpdate, stepLabels } from "@/lib/books";
+import { bookIds, books, orderName, orderUpdate, stepLabels } from "@/lib/books";
+import { optOutQuery } from "@/lib/books-offer";
 import { getSettings } from "@/lib/data";
-import { inboxAddress, renderEmail, renderText, type EmailContent } from "@/lib/email-template";
+import { inboxAddress, renderEmail, renderText, siteUrl, type EmailContent } from "@/lib/email-template";
 import { formatDate, formatMoney } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { BookId, OrderStatus } from "@/lib/types";
+import type { BookId, OrderStatus, Settings } from "@/lib/types";
 
 /**
  * Emails through Resend. Off until RESEND_API_KEY and EMAIL_FROM are set; callers get "off" back so the
@@ -19,6 +20,8 @@ type Mail = EmailContent & { to: string; subject: string };
 const toMessage = ({ to, subject, ...content }: Mail) => ({
   from: process.env.EMAIL_FROM, reply_to: inboxAddress(), to, subject,
   html: renderEmail({ title: subject, ...content }), text: renderText(content),
+  // Gives email apps their own Unsubscribe button.
+  ...(content.optOutPath && { headers: { "List-Unsubscribe": `<${siteUrl()}${content.optOutPath.replace("?", "/confirm?")}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }),
 });
 
 /** One email, or up to 100 different ones in a single request (all of them go out, or none). */
@@ -107,6 +110,24 @@ export const sendOrderUpdate = (to: string, name: string, order: Order, path: st
     },
   });
 };
+
+type Prices = Pick<Settings, "bookPack" | "bookPrices">;
+/** The email that introduces the books to students. Prices always come from Settings. */
+export function booksOffer(person: { id: string; name: string }, { bookPack, bookPrices }: Prices) {
+  const separate = bookIds.reduce((sum, b) => sum + bookPrices[b], 0), saving = separate - bookPack.price;
+  return {
+    subject: "Our IBA books are here", title: "The test is on paper. Now your prep is too.",
+    preheader: `Two textbooks and a full mock test, delivered for ${formatMoney(bookPack.price)}.`,
+    photo: { src: "/books/email/books.jpg", alt: "The IBA Maths Textbook, IBA English Textbook and IBA Mock Test, with pages from inside" },
+    body: `Hi ${firstName(person.name)},\n\nThe IBA test gives you a pencil, a paper and no calculator. So we put our prep into print: two textbooks that work everything out by hand, and a full mock test to sit at home.\n\nGet all three for ${formatMoney(bookPack.price)}, delivered to your door.${saving > 0 ? ` That's ${formatMoney(saving)} less than buying them separately.` : ""}`,
+    button: { label: "Order your books", path: "/study-material" },
+    products: bookIds.map((b) => ({ title: books[b].title, text: books[b].points.slice(0, 3).join(" · "), price: formatMoney(bookPrices[b]), image: `/books/email/${b}.jpg` })),
+    info: { title: "The complete book pack", rows: [...(saving > 0 ? [{ label: "Separately", value: formatMoney(separate) }, { label: "You save", value: formatMoney(saving) }] : []), { label: "All three books", value: formatMoney(bookPack.price), note: "Delivery included", big: true }] },
+    optOutPath: `/unsubscribe?${optOutQuery(person.id)}`,
+  };
+}
+/** At most 100 at a time. */
+export const sendBooksOffer = (people: { id: string; email: string; name: string }[], prices: Prices) => send(people.map((p) => ({ to: p.email, ...booksOffer(p, prices) })));
 
 export async function sendPasswordReset(to: string): Promise<EmailResult> {
   if (!emailIsOn()) return "off";

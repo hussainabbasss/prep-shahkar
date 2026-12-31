@@ -6,12 +6,12 @@ export const metadata: Metadata = { title: "Privacy" };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy" updated="28 December 2026">
+    <LegalPage title="Privacy" updated="31 December 2026">
       <p>This page explains what information Shahkar Prep keeps about you, why we need it and who can see it. We don&apos;t sell your information or show ads.</p>
 
       <h2>What we store and why</h2>
       <ul>
-        <li><strong>Your registration details:</strong> name, email, phone, city, school or college, target program and test round, and a referral code if you use one. We use them to run your account and contact you.</li>
+        <li><strong>Your registration details:</strong> name, email, phone, city, school or college, target program and test round, and a referral code if you use one. We use them to run your account and contact you. We may email you about our books and other offers, and every one of those emails has a link to stop them.</li>
         <li><strong>Your payments:</strong> the method, amount, transaction ID and screenshot, so we can check that your payment arrived. A screenshot may show your account name or number, so you can cover anything we don&apos;t need.</li>
         <li><strong>Book orders:</strong> the name, email, phone number, delivery address, courier note and payment details you give us, to check your payment, deliver your books and update you. We keep these even if you order without an account. Anyone with your order&apos;s private link can see its status, your name and city.</li>
         <li><strong>Your practice:</strong> your tests, answers, scores and time spent, to show your results and progress. We also use answers from all students to find questions that need fixing.</li>

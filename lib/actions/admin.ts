@@ -8,9 +8,10 @@ import { requireAccount } from "@/lib/auth/account";
 import { isMock } from "@/lib/auth/mock-flag";
 import { readImage } from "@/lib/auth/payment";
 import { getSettings, listPayments, listStudents } from "@/lib/data";
-import { emailIsOn, sendDecision, sendOrderUpdate, sendPasswordReset, sendPayReminders, type EmailResult } from "@/lib/email";
+import { emailIsOn, sendBooksOffer, sendDecision, sendOrderUpdate, sendPasswordReset, sendPayReminders, type EmailResult } from "@/lib/email";
 import { mediaUrls } from "@/lib/media";
 import { orderStatuses } from "@/lib/books";
+import { OFFER_SENT, offerAudience } from "@/lib/books-offer";
 import { programs } from "@/lib/programs";
 import { settingKeys } from "@/lib/settings";
 import { attachmentUrl, sendReply } from "@/lib/support-mail";
@@ -167,6 +168,36 @@ export async function remindUnpaid(): Promise<Result<{ sent: number; skipped: nu
     if (due.length && !sent) return no("We couldn't send the emails. Try again in a minute.");
     return { ok: true, sent, skipped: unpaid.length - due.length, failed: due.length - sent };
   });
+}
+
+/** Emails students about the books: everyone in `offerAudience`. */
+export async function emailBooks(): Promise<Result<{ sent: number; failed: number }>> {
+  return admin({ sent: 0, failed: 0 }, async (db, me) => {
+    if (!emailIsOn()) return no("Email isn't set up yet, so nothing was sent.");
+    const settings = await getSettings();
+    if (!settings.bookPack.open) return no("Book orders are closed. Open them in Settings first.");
+    const { due } = await offerAudience();
+    if (!due.length) return no("There's nobody to email right now.");
+    let sent = 0;
+    for (let i = 0; i < due.length; i += 100) {
+      const group = due.slice(i, i + 100);
+      if ((await sendBooksOffer(group.map((s) => ({ id: s.id, email: s.email, name: s.fullName })), settings)) !== "sent") break;
+      sent += group.length;
+      const { error } = await db.from("audit_log").insert(group.map((s) => ({ actor_id: me, action: OFFER_SENT, entity: "profile", entity_id: s.id, before: null, after: { name: s.fullName } })));
+      // Without this record the same people could be emailed twice, so stop here.
+      if (error) { console.error("audit log failed:", OFFER_SENT, error.message); break; }
+    }
+    if (!sent) return no("We couldn't send the emails. Try again in a minute.");
+    return { ok: true, sent, failed: due.length - sent };
+  });
+}
+/** Sends the books email to the admin who asked, and nobody else. */
+export async function emailBooksTest(): Promise<Result<{ to: string }>> {
+  const { profile } = await requireAccount("admin");
+  if (isMock) return { ok: true, to: profile.email };
+  if (!emailIsOn()) return no("Email isn't set up yet, so nothing was sent.");
+  if ((await sendBooksOffer([{ id: profile.id, email: profile.email, name: profile.fullName }], await getSettings())) !== "sent") return no("We couldn't send the test. Try again in a minute.");
+  return { ok: true, to: profile.email };
 }
 
 export async function signOutStudentDevice(sessionRow: string): Promise<Result> {

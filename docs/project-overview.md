@@ -443,6 +443,7 @@ Every email uses one design, in `lib/email-template.ts`: the logo on navy, then 
 | Password reset | Link that works for 1 hour |
 | Book order placed or updated | Books, total, status, courier and tracking number, with a link to follow it |
 | Payment reminder (sent by an admin) | Same details as "Finish your registration" |
+| Books email (sent by an admin from Book orders) | Photos, prices and an order link. Skips suspended students, buyers, anyone emailed in the last 7 days and anyone who opted out; has a "Stop email offers" link to `/unsubscribe` |
 | Reply from `/admin/mail` | The admin's message |
 | Access expiring soon (optional) | 7 days before `access_expires_at` |
 
